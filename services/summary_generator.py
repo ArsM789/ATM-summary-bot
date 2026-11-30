@@ -18,6 +18,11 @@ from services.clothing_advisor import (
     CORE, EXTRAS, FEET, HANDS, HEAD, LEGS, NECK, OUTER,
     ClothingAdvice, Thermal, WeatherFacts, advise, build_facts,
 )
+from services.seasonal import (
+    get_new_year_countdown,
+    is_new_year_season,
+    format_countdown,
+)
 from services.time_service import DayPart, WEEKDAYS_ACC, day_part, format_date, weekday_name
 from services.weather_models import WeatherReport, describe_code
 from services.schedule_parser import format_day_quote, total_lessons
@@ -107,7 +112,11 @@ class SummaryGenerator:
         date_line = f"{capitalize_first(weekday_name(day))}, {format_date(day)}"
         if focus.is_tomorrow:
             date_line = f"Завтра: {weekday_name(day)}, {format_date(day)}"
-        blocks: list[str] = [f"<b>{greeting}</b>", f"{self._emo('calendar')} {date_line} · {esc(ctx.user.city)}"]
+        blocks: list[str] = [
+            f"<b>{greeting}</b>", f"{self._emo('calendar')} {date_line} · {esc(ctx.user.city)}"
+        ]
+
+
 
         if ctx.report is not None:
             advice = advise(self._facts(ctx.report, focus))
@@ -120,7 +129,18 @@ class SummaryGenerator:
         if ctx.next_event is not None and not focus.is_tomorrow:
             blocks.append(self._event_block(ctx.next_event))
         blocks.append(f"<i>{self._closing(uid, focus, mode, total, None if name_used else name)}</i>")
+
+        if is_new_year_season(ctx.now.date()):
+            countdown = get_new_year_countdown(ctx.now.date())
+
+            blocks.append(
+                f"{self._emo('christmas_tree')} <b>До нового года </b>{format_countdown(countdown)}\n"
+                f"{self._emo('sparkles')} Новый год всё ближе!"
+            )
+
         return "\n\n".join(blocks)
+
+
 
     # ----------------------------- выбор вариантов -----------------------------
 
@@ -141,14 +161,14 @@ class SummaryGenerator:
         options = {
             DayPart.MORNING: [
                 f"{name}, доброе утро! {e('sun')}",
-                f"С добрым утром, {name}) {e('sun')}",
-                f"Ну что, {name}, пора начинать новый день! {e('sunrise')}",
-                f"Привет, {name}! Чувствую, что сегодня будет не забываемый день)",
+                f"С добрым зимним утром, {name}) {e('snowfall')}",
+                f"Ну что, {name}, новый год еще ближе! {e('sunrise')}",
+                f"Привет, {name}! Есть уже новогоднее настроение?)",
             ],
             DayPart.DAY: [
                 f"{name}, добрый день!",
-                f"Привет, {name}! Как проходит день?",
-                f"{name}, привет! Небольшая сводка на остаток дня",
+                f"Привет, {name}! Нарядил уже елку? {e('christmas_tree')}",
+                f"{name}, привет! Заметил, как быстро уже темнеет?",
             ],
             DayPart.EVENING: [
                 f"{name}, добрый вечер!",
@@ -157,7 +177,7 @@ class SummaryGenerator:
             ],
             DayPart.NIGHT: [
                 f"{name}, доброй ночи! {e('moon')}",
-                f"Привет, {name}! Уже поздно, но вот что ждёт дальше {e('moon')}",
+                f"Привет, {name}! Уже поздно, пора ложиться {e('moon')}",
             ],
         }[part]
         return self._pick(uid, f"greet:{part.value}", options)
