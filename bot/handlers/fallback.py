@@ -26,6 +26,12 @@ from database.repositories import ScheduleRepository, UserEventRepository, Weekl
 from services.intents import Intent, detect_intent
 from services.summary_service import SummaryService
 from utils.helpers import InFlightGuard
+from services.seasonal import (
+    get_new_year_countdown,
+    format_countdown,
+    winter_header,
+)
+from services.time_service import now_in
 
 router = Router(name="fallback")
 
@@ -56,6 +62,17 @@ async def natural_text(message: Message, user: User, state: FSMContext, settings
         await reply(message, TOUR_PAGES[0], reply_markup=tour_keyboard(0), fresh=True)
     elif intent in (Intent.HOME, Intent.CANCEL):
         await reply(message, hub_text(user), reply_markup=hub_keyboard(), fresh=True)
+    elif intent is Intent.NEW_YEAR:
+        today = now_in(user.timezone).date()
+        countdown = get_new_year_countdown(today)
+
+        text = (
+            f"{winter_header()}\n\n"
+            f"<b>{format_countdown(countdown)}</b>\n\n"
+            "✨ Новый год уже близко!"
+        )
+
+        await reply(message, text, fresh=True)
     elif intent is Intent.ADD_EVENT:
         await begin_quick_event(message, user, state, user_events, settings, message.text or "")
     else:

@@ -15,13 +15,23 @@ class Intent(str, Enum):
     HOME = "home"
     CANCEL = "cancel"
     ADD_EVENT = "add_event"
+    NEW_YEAR = "new_year"
 
 
 CANCEL_WORDS = frozenset({"отмена", "отменить", "отмена!", "cancel", "стоп", "хватит", "выход", "выйти", "не надо", "не нужно"})
 _HOME_WORDS = frozenset({"меню", "главное меню", "в меню", "домой", "в главное меню", "на главную", "главная"})
 _ADD_VERBS = ("добавь", "добавить", "создай", "создать", "запиши", "записать", "поставь", "поставить", "напомни", "напомнить",
               "хочу добавить", "хочу создать", "новое событие", "новая задача", "новая встреча")
-
+NEW_YEAR_PHRASES = (
+    "сколько осталось до нового года",
+    "сколько дней до нового года",
+    "когда новый год",
+    "сколько до нового года",
+    "обратный отсчет до нового года",
+    "обратный отсчет до нг",
+    "сколько осталось до нг",
+    "сколько дней до нг",
+)
 
 def normalize(text: str) -> str:
     """Нижний регистр, ё -> е, без знаков препинания по краям, одиночные пробелы."""
@@ -48,6 +58,8 @@ def detect_intent(text: str) -> Intent | None:
         return Intent.HELP
     if any(t.startswith(v) for v in _ADD_VERBS) and len(t.split()) >= 2:
         return Intent.ADD_EVENT
+    if any(phrase in t for phrase in NEW_YEAR_PHRASES):
+        return Intent.NEW_YEAR
     if any(k in t for k in ("сводк", "погод", "что надеть", "во что одеться", "что одеть", "прогноз", "одеваться", "одеться")):
         return Intent.SUMMARY
     if "событи" in t or "задач" in t or "напомин" in t or "кружок" in t or "кружки" in t:

@@ -23,6 +23,13 @@ UNICODE_EMOJI: dict[str, str] = {
     "party": "🎉",
     "gear": "⚙️",
     "clock": "⏰",
+    "snowflake": "❄️",
+    "christmas_tree": "🎄",
+    "gift": "🎁",
+    "santa": "🎅",
+    "sparkles": "✨",
+    "snowfall": "☃️",
+    "bell": "🔔",
 }
 
 
