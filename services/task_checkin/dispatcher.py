@@ -1,9 +1,8 @@
-"""Проактивные уточнения о разовых событиях."""
+"""Плановая отправка одного yes/no уточнения по разовым событиям."""
 from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
@@ -21,16 +20,12 @@ logger = logging.getLogger(__name__)
 class TaskCheckinDispatcher:
     def __init__(self, bot: Any, users: UserRepository, events: UserEventRepository,
                  checkins: TaskCheckinRepository, *, send=send_message_safe, concurrency: int = 5) -> None:
-        self._bot = bot
-        self._users = users
-        self._events = events
-        self._checkins = checkins
+        self._bot, self._users, self._events, self._checkins = bot, users, events, checkins
         self._send = send
         self._semaphore = asyncio.Semaphore(concurrency)
 
     async def run_once(self, now_utc: datetime | None = None) -> Counter:
-        now = now_utc or datetime.now(timezone.utc)
-        now_ts = now.timestamp()
+        now_ts = int((now_utc or datetime.now(timezone.utc)).timestamp())
         pairs = await self._events.list_active_with_users()
         candidates = []
         for event, user in pairs:
@@ -38,30 +33,28 @@ class TaskCheckinDispatcher:
                 continue
             candidate = checkin_candidate(event, now_ts)
             if candidate is not None:
-                candidates.append((candidate, user))
+                candidates.append(candidate)
 
-        outcomes: Counter = Counter()
-        async def guarded(candidate, snapshot_user) -> str:
+        async def guarded(candidate) -> str:
             async with self._semaphore:
                 try:
-                    return await self._deliver(candidate, snapshot_user, int(now_ts))
+                    return await self._deliver(candidate, now_ts)
                 except Exception:
                     logger.exception("Ошибка уточнения по событию #%s", candidate.event.id)
                     return "failed"
 
-        results = await asyncio.gather(*(guarded(c, u) for c, u in candidates))
-        outcomes.update(results)
+        outcomes: Counter = Counter(await asyncio.gather(*(guarded(c) for c in candidates)))
         if candidates:
-            logger.info("Проактивные уточнения: %d, итоги %s", len(candidates), dict(outcomes))
+            logger.info("Проактивные уточнения: %d; итоги: %s", len(candidates), dict(outcomes))
         return outcomes
 
-    async def _deliver(self, candidate, snapshot_user, now_ts: int) -> str:
+    async def _deliver(self, candidate, now_ts: int) -> str:
         user_id, event_id = candidate.event.user_id, candidate.event.id
         user = await self._users.get(user_id)
         if user is None or user.bot_blocked or not user.event_reminders_enabled:
             return "skipped"
         event = await self._events.get(user_id, event_id)
-        if event is None:
+        if event is None or event.status != "active":
             return "skipped"
         current = checkin_candidate(event, now_ts)
         if current is None or current.occurrence_key != candidate.occurrence_key:
@@ -74,17 +67,16 @@ class TaskCheckinDispatcher:
         if claim is None:
             return "duplicate"
 
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Да, всё по плану", callback_data=f"tc:{claim.id}:confirm")],
-            [InlineKeyboardButton(text="Перенести", callback_data=f"tc:{claim.id}:reschedule"),
-             InlineKeyboardButton(text="Отменить", callback_data=f"tc:{claim.id}:cancel")],
-            [InlineKeyboardButton(text="Уже сделал", callback_data=f"tc:{claim.id}:done")],
-        ])
-        result = await self._send(self._bot, user_id, format_checkin_question(current), reply_markup=keyboard)
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="Да, хочу изменить", callback_data=f"tc:{claim.id}:yes"),
+            InlineKeyboardButton(text="Нет, всё в силе", callback_data=f"tc:{claim.id}:no"),
+        ]])
+        result = await self._send(
+            self._bot, user_id, format_checkin_question(current), reply_markup=keyboard
+        )
         if result.status is SendStatus.SENT:
             await self._checkins.mark_sent(claim.id, now_ts)
             return "sent"
-        # Не оставляем pending: при ошибке не повторяем сообщение каждую минуту.
         await self._checkins.mark_expired(claim.id, now_ts)
         if result.status is SendStatus.BLOCKED:
             await self._users.set_bot_blocked(user_id, True)
