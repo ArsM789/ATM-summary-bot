@@ -201,7 +201,7 @@ class SummaryGenerator:
         if mode in {"clothing", "both"}:
             lines.extend(self._clothing_lines(ctx.user.telegram_id, advice))
 
-        return f"<b>{title}</b> · {city}\\n\\n<blockquote>" + "\\n".join(lines) + "</blockquote>"
+        return f"<b>{title}</b> · {city}\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
 
 
     # ----------------------------- выбор вариантов -----------------------------

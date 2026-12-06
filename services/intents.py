@@ -65,7 +65,7 @@ _CLOTHING_MARKERS = ("одеть", "одев",)
 
 
 def _has_phrase(text: str, phrase: str) -> bool:
-    return re.search(r"(?<!\\w)" + re.escape(phrase) + r"(?!\\w)", text, flags=re.UNICODE) is not None
+    return re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text, flags=re.UNICODE) is not None
 
 
 def _has_any_phrase(text: str, phrases: tuple[str, ...]) -> bool:
@@ -73,7 +73,7 @@ def _has_any_phrase(text: str, phrases: tuple[str, ...]) -> bool:
 
 
 def _has_any_marker(text: str, markers: tuple[str, ...]) -> bool:
-    return any(re.search(r"(?<!\\w)" + re.escape(marker) + r"\\w*", text, flags=re.UNICODE) for marker in markers)
+    return any(re.search(r"(?<!\w)" + re.escape(marker) + r"\w*", text, flags=re.UNICODE) for marker in markers)
 
 
 def detect_intent(text: str) -> Intent | None:
