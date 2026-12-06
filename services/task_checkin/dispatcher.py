@@ -52,6 +52,19 @@ class TaskCheckinDispatcher:
                     logger.exception("Ошибка уточнения по событию #%s", candidate.event.id)
                     return "failed"
 
+        # Естественный текстовый ответ не содержит event_id. Оставляем не более одного
+        # открытого уточнения на пользователя, чтобы такой ответ был однозначен.
+        open_users = await self._checkins.users_with_open_checkins(now_ts)
+        selected = []
+        seen_users = set(open_users)
+        for candidate in sorted(candidates, key=lambda item: item.start.timestamp()):
+            user_id = candidate.event.user_id
+            if user_id in seen_users:
+                continue
+            seen_users.add(user_id)
+            selected.append(candidate)
+        candidates = selected
+
         outcomes: Counter = Counter(await asyncio.gather(*(guarded(c) for c in candidates)))
         if candidates:
             logger.info("Проактивные уточнения: %d; итоги: %s", len(candidates), dict(outcomes))

@@ -106,6 +106,16 @@ class TaskCheckinRepository:
             (now, checkin_id, user_id),
         ) == 1
 
+    async def users_with_open_checkins(self, now_ts: int | None = None) -> set[int]:
+        """Пользователи с pending/sent уточнением для ещё не начавшегося события."""
+        now = int(time.time()) if now_ts is None else int(now_ts)
+        rows = await self._db.fetchall(
+            "SELECT DISTINCT user_id FROM task_checkins "
+            "WHERE status IN ('pending','sent') AND event_start_ts > ?",
+            (now,),
+        )
+        return {int(row["user_id"]) for row in rows}
+
     async def latest_sent(self, user_id: int, now_ts: int | None = None) -> TaskCheckin | None:
         now = int(time.time()) if now_ts is None else int(now_ts)
         row = await self._db.fetchone(

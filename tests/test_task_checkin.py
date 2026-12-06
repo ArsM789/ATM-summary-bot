@@ -7,6 +7,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from database.models import UserEvent
+from bot.handlers.task_checkin import _localize_unambiguous
 from services.task_checkin.parser import CheckinIntent, parse_checkin
 from services.task_checkin.policy import checkin_candidate, format_checkin_question, matches_checkin_occurrence
 
@@ -46,6 +47,23 @@ class CheckinParserTests(unittest.TestCase):
     def test_negated_action_is_not_misread(self):
         self.assert_intent(CheckinIntent.NO, "нет, не переноси")
         self.assert_intent(CheckinIntent.UNCLEAR, "не уверен, может перенести")
+
+
+class CheckinTimezoneTests(unittest.TestCase):
+    def test_normal_local_time_is_accepted(self):
+        value = datetime(2026, 12, 10, 17, 30)
+        localized = _localize_unambiguous(value, ZoneInfo("Europe/Berlin"))
+        self.assertEqual(localized.strftime("%Y-%m-%d %H:%M"), "2026-12-10 17:30")
+
+    def test_nonexistent_spring_time_is_rejected(self):
+        value = datetime(2026, 3, 29, 2, 30)
+        with self.assertRaises(ValueError):
+            _localize_unambiguous(value, ZoneInfo("Europe/Berlin"))
+
+    def test_ambiguous_autumn_time_is_rejected(self):
+        value = datetime(2026, 10, 25, 2, 30)
+        with self.assertRaises(ValueError):
+            _localize_unambiguous(value, ZoneInfo("Europe/Berlin"))
 
 
 class CheckinPolicyTests(unittest.TestCase):

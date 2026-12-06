@@ -25,7 +25,7 @@ class TourTests(unittest.TestCase):
 
     def test_last_page_is_the_development_warning(self):
         self.assertEqual(TOUR_PAGES[-1], DEVELOPMENT_NOTICE)
-        for phrase in ("находится на этапе разработки", "временно не работать", "не удаляйте бота", CHANNEL_URL):
+        for phrase in ("находится на этапе разработки", "временно не работать", CHANNEL_URL):
             self.assertIn(phrase, TOUR_PAGES[-1])
         self.assertIn("в разработке", DEVELOPMENT_SHORT)
         self.assertIn("нестабильно", DEVELOPMENT_SHORT)

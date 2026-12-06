@@ -107,6 +107,7 @@ async def checkin_yes_no(
         await _close_stale(user.telegram_id, checkin_id, checkins, state, callback=callback)
         return
     if choice == "no":
+        await state.clear()
         await _answer_no(user.telegram_id, checkin_id, checkins, callback=callback)
         return
 

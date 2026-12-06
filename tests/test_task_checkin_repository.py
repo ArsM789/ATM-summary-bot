@@ -69,6 +69,9 @@ class TaskCheckinRepositoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(expired, 1)
         stored = await self.checkins.get(42, claim.id)
         self.assertEqual(stored.status, "expired")
+        self.assertEqual(await self.checkins.users_with_open_checkins(
+            now_ts=1_900_000_000 + PENDING_LEASE_SECONDS + 1
+        ), set())
 
         # Уникальность occurrence_key остаётся: повторный проход не создаст второе сообщение.
         self.assertIsNone(await self._claim(now=1_900_000_000 + PENDING_LEASE_SECONDS + 2))
@@ -77,6 +80,7 @@ class TaskCheckinRepositoryTests(unittest.IsolatedAsyncioTestCase):
         start_ts = 2_000_000_000
         claim = await self._claim(now=1_900_000_000, event_start=start_ts)
         self.assertTrue(await self.checkins.mark_sent(claim.id, now_ts=1_900_000_001))
+        self.assertEqual(await self.checkins.users_with_open_checkins(now_ts=start_ts - 1), {42})
         self.assertIsNotNone(await self.checkins.latest_sent(42, now_ts=start_ts - 1))
         self.assertIsNone(await self.checkins.latest_sent(42, now_ts=start_ts))
 
