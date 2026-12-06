@@ -69,6 +69,13 @@ class TaskCheckinRepository:
             (response, now, now, checkin_id, user_id),
         ) == 1
 
+    async def mark_expired(self, checkin_id: int, now_ts: int | None = None) -> bool:
+        now = int(time.time()) if now_ts is None else int(now_ts)
+        return await self._db.execute(
+            "UPDATE task_checkins SET status='expired', updated_at=? "
+            "WHERE id=? AND status='pending'", (now, checkin_id)
+        ) == 1
+
     async def get(self, user_id: int, checkin_id: int) -> TaskCheckin | None:
         row = await self._db.fetchone(
             "SELECT * FROM task_checkins WHERE id=? AND user_id=?", (checkin_id, user_id)
