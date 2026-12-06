@@ -38,7 +38,6 @@ class CheckinPolicyTests(unittest.TestCase):
 
     def test_candidate_inside_three_hour_window(self):
         # 13:05 по Москве: пять минут после точки опроса для события в 16:00.
-        now = date(2026, 12, 10)
         from datetime import datetime
         from zoneinfo import ZoneInfo
         ts = datetime(2026, 12, 10, 13, 5, tzinfo=ZoneInfo("Europe/Moscow")).timestamp()
