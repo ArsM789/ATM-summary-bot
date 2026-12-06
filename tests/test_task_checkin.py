@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import unittest
-from datetime import date
+from dataclasses import replace
 
 from database.models import UserEvent
 from services.task_checkin.parser import CheckinIntent, parse_checkin
@@ -59,7 +59,7 @@ class CheckinPolicyTests(unittest.TestCase):
         from datetime import datetime
         from zoneinfo import ZoneInfo
         ts = datetime(2026, 12, 10, 13, 5, tzinfo=ZoneInfo("Europe/Moscow")).timestamp()
-        changed = UserEvent(**{**self.event.__dict__, "effective_from": int(ts) - 60})
+        changed = replace(self.event, effective_from=int(ts) - 60)
         self.assertIsNone(checkin_candidate(changed, ts))
 
 
