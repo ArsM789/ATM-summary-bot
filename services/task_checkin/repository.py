@@ -76,6 +76,13 @@ class TaskCheckinRepository:
             "WHERE id=? AND status='pending'", (now, checkin_id)
         ) == 1
 
+    async def latest_sent(self, user_id: int) -> TaskCheckin | None:
+        row = await self._db.fetchone(
+            "SELECT * FROM task_checkins WHERE user_id=? AND status='sent' "
+            "ORDER BY sent_at DESC, id DESC LIMIT 1", (user_id,)
+        )
+        return self._model(row) if row else None
+
     async def get(self, user_id: int, checkin_id: int) -> TaskCheckin | None:
         row = await self._db.fetchone(
             "SELECT * FROM task_checkins WHERE id=? AND user_id=?", (checkin_id, user_id)
