@@ -139,13 +139,13 @@ async def parse_free_text_answer(message: Message, user: User, state: FSMContext
         await message.answer("Хорошо, оставляем всё как есть.")
     elif parsed.intent is CheckinIntent.CANCEL:
         await user_events.set_status(user.telegram_id, event.id, "disabled")
-        await checkins.mark_answered(user.telegram_id, row["id"], "cancel")
+        await checkins.mark_answered(user.telegram_id, row.id, "cancel")
         await message.answer("Событие отключено.")
     elif parsed.intent is CheckinIntent.DONE and event.recurrence == "none":
         await user_events.mark_done(event.id)
-        await checkins.mark_answered(user.telegram_id, row["id"], "done")
+        await checkins.mark_answered(user.telegram_id, row.id, "done")
         await message.answer("Отметил событие как выполненное.")
     elif parsed.intent is CheckinIntent.RESCHEDULE:
         await message.answer("На какую дату и время перенести? Напиши: ДД.ММ.ГГГГ ЧЧ:ММ.")
         await state.set_state(CheckinReschedule.datetime)
-        await state.update_data(checkin_id=row["id"], event_id=event.id)
+        await state.update_data(checkin_id=row.id, event_id=event.id)
