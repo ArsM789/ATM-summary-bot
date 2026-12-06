@@ -75,8 +75,17 @@ def _has_any_phrase(text: str, phrases: tuple[str, ...]) -> bool:
 
 
 def _has_any_marker(text: str, markers: tuple[str, ...]) -> bool:
-    return any(re.search(r"(?<!\w)" + re.escape(marker) + r"\w*", text, flags=re.UNICODE) for marker in markers)
-
+    # Avoid matching the start of unrelated words such as «снегурочка» or «ветеринар».
+    inflected = {
+        "снег": r"снег(?:а|у|ом|е|и|ов|ами|ах|опад\w*)?",
+        "ветер": r"ветер(?:а|у|ом|е|ы|ов|ам|ами|ах)?",
+        "план": r"план(?:ы|а|у|ом|е|ов|ам|ами|ах)?",
+    }
+    for marker in markers:
+        pattern = inflected.get(marker, re.escape(marker) + r"\w*")
+        if re.search(r"(?<!\w)" + pattern + r"(?!\w)", text, flags=re.UNICODE):
+            return True
+    return False
 
 def detect_intent(text: str) -> Intent | None:
     """Определяет раздел по естественной фразе. Короткие «да/нет» без контекста не маршрутизируются."""
