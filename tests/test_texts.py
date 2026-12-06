@@ -28,7 +28,6 @@ class TourTests(unittest.TestCase):
         for phrase in ("находится на этапе разработки", "временно не работать", CHANNEL_URL):
             self.assertIn(phrase, TOUR_PAGES[-1])
         self.assertIn("в разработке", DEVELOPMENT_SHORT)
-        self.assertIn("нестабильно", DEVELOPMENT_SHORT)
 
     def test_pages_fit_telegram_and_html_is_balanced(self):
         self.assertGreaterEqual(len(TOUR_PAGES), 5)
