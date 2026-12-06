@@ -1,65 +1,85 @@
-"""Тесты чистой логики проактивных уточнений."""
+"""Тесты парсера ответов и политики проактивных уточнений."""
 from __future__ import annotations
 
 import unittest
 from dataclasses import replace
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from database.models import UserEvent
 from services.task_checkin.parser import CheckinIntent, parse_checkin
-from services.task_checkin.policy import checkin_candidate
+from services.task_checkin.policy import checkin_candidate, format_checkin_question
 
 
 class CheckinParserTests(unittest.TestCase):
-    def test_explicit_intents(self):
-        cases = {
-            "Да, всё по плану": CheckinIntent.CONFIRM,
-            "Перенеси на попозже": CheckinIntent.RESCHEDULE,
-            "Отмени встречу": CheckinIntent.CANCEL,
-            "Уже сделал": CheckinIntent.DONE,
-        }
-        for text, expected in cases.items():
-            with self.subTest(text=text):
-                self.assertEqual(parse_checkin(text).intent, expected)
+    def assert_intent(self, expected, *phrases):
+        for phrase in phrases:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(parse_checkin(phrase).intent, expected)
 
-    def test_ambiguous_answers_are_not_guessed(self):
-        for text in ("нет", "неа", "планы поменялись", "потом", ""):
-            with self.subTest(text=text):
-                self.assertEqual(parse_checkin(text).intent, CheckinIntent.UNCLEAR)
+    def test_no_means_keep_event_unchanged(self):
+        self.assert_intent(CheckinIntent.NO, "нет", "Неа", "не", "Нет, всё нормально",
+                           "оставь как есть", "ничего не меняй", "всё по плану",
+                           "без изменений", "не нужно менять", "не хочу ничего менять")
+
+    def test_yes_means_ask_what_to_change(self):
+        self.assert_intent(CheckinIntent.YES, "да", "ага", "угу", "да, хочу поменять",
+                           "давай изменим", "хочу изменить", "планы поменялись",
+                           "есть изменения", "нужно поменять")
+
+    def test_explicit_reschedule(self):
+        self.assert_intent(CheckinIntent.RESCHEDULE, "перенеси", "перенести на завтра",
+                           "давай перенесём", "передвинь на 17:00", "на другое время")
+
+    def test_explicit_cancel(self):
+        self.assert_intent(CheckinIntent.CANCEL, "отмени", "отменить тренировку",
+                           "не актуально", "это уже не нужно")
+
+    def test_done(self):
+        self.assert_intent(CheckinIntent.DONE, "уже сделал", "сделала", "готово",
+                           "выполнил", "уже закончил")
+
+    def test_ambiguous_is_not_guessed(self):
+        self.assert_intent(CheckinIntent.UNCLEAR, "", "может быть", "посмотрим",
+                           "не знаю", "наверное", "попробую", "как получится")
+
+    def test_negated_action_is_not_misread(self):
+        self.assert_intent(CheckinIntent.NO, "нет, не переноси")
+        self.assert_intent(CheckinIntent.UNCLEAR, "не уверен, может перенести")
 
 
 class CheckinPolicyTests(unittest.TestCase):
     def setUp(self):
         self.event = UserEvent(
-            id=7, user_id=42, title="Английский", recurrence="none", weekdays_mask=0,
+            id=7, user_id=42, title="Тренировка", recurrence="none", weekdays_mask=0,
             month_day=None, event_date="2026-12-10", start_time="16:00", duration_min=60,
-            remind_before_min=15, timezone="Europe/Moscow", status="active",
-            effective_from=0,
+            remind_before_min=15, timezone="Europe/Moscow", status="active", effective_from=0,
         )
+        self.now = datetime(2026, 12, 10, 13, 5, tzinfo=ZoneInfo("Europe/Moscow")).timestamp()
 
     def test_candidate_inside_three_hour_window(self):
-        # 13:05 по Москве: пять минут после точки опроса для события в 16:00.
-        from datetime import datetime
-        from zoneinfo import ZoneInfo
-        ts = datetime(2026, 12, 10, 13, 5, tzinfo=ZoneInfo("Europe/Moscow")).timestamp()
-        candidate = checkin_candidate(self.event, ts)
+        candidate = checkin_candidate(self.event, self.now)
         self.assertIsNotNone(candidate)
         self.assertEqual(candidate.occurrence_key, "2026-12-10T16:00@Europe/Moscow")
 
     def test_outside_window_or_too_late(self):
-        from datetime import datetime
-        from zoneinfo import ZoneInfo
-        tz = ZoneInfo("Europe/Moscow")
-        before = datetime(2026, 12, 10, 12, 40, tzinfo=tz).timestamp()
-        late = datetime(2026, 12, 10, 15, 30, tzinfo=tz).timestamp()
-        self.assertIsNone(checkin_candidate(self.event, before))
-        self.assertIsNone(checkin_candidate(self.event, late))
+        self.assertIsNone(checkin_candidate(self.event, datetime(2026, 12, 10, 12, 40,
+                          tzinfo=ZoneInfo("Europe/Moscow")).timestamp()))
+        self.assertIsNone(checkin_candidate(self.event, datetime(2026, 12, 10, 15, 30,
+                          tzinfo=ZoneInfo("Europe/Moscow")).timestamp()))
 
     def test_recently_changed_event_is_not_prompted(self):
-        from datetime import datetime
-        from zoneinfo import ZoneInfo
-        ts = datetime(2026, 12, 10, 13, 5, tzinfo=ZoneInfo("Europe/Moscow")).timestamp()
-        changed = replace(self.event, effective_from=int(ts) - 60)
-        self.assertIsNone(checkin_candidate(changed, ts))
+        changed = replace(self.event, effective_from=int(self.now) - 60)
+        self.assertIsNone(checkin_candidate(changed, self.now))
+
+    def test_inactive_and_recurring_events_are_skipped(self):
+        self.assertIsNone(checkin_candidate(replace(self.event, status="disabled"), self.now))
+        self.assertIsNone(checkin_candidate(replace(self.event, recurrence="weekly"), self.now))
+
+    def test_question_contains_date_and_time(self):
+        candidate = checkin_candidate(self.event, self.now)
+        self.assertEqual(format_checkin_question(candidate),
+                         "У тебя тренировка 10.12 в 16:00. Всё в силе?")
 
 
 if __name__ == "__main__":
