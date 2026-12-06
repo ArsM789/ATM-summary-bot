@@ -57,6 +57,6 @@ def checkin_candidate(event: UserEvent, now_ts: float) -> CheckinCandidate | Non
 
 def format_checkin_question(candidate: CheckinCandidate) -> str:
     return (
-        f"У тебя «{candidate.event.title}» {candidate.start:%d.%m} в "
-        f"{candidate.start:%H:%M} — оставляем, или планы поменялись?"
+        f"У тебя {candidate.event.title.lower()} {candidate.start:%d.%m} в "
+        f"{candidate.start:%H:%M}. Всё в силе?"
     )
