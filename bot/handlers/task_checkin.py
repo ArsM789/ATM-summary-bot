@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
+from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
@@ -123,7 +124,7 @@ async def reschedule_non_text(message: Message) -> None:
 async def parse_free_text_answer(message: Message, user: User, state: FSMContext,
                                  checkins: TaskCheckinRepository, user_events: UserEventRepository) -> None:
     if await state.get_state() is not None:
-        return
+        return UNHANDLED
     latest = await checkins.latest_sent(user.telegram_id)
     if latest is None:
         return
