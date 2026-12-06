@@ -72,12 +72,14 @@ class ImportTests(unittest.TestCase):
                             problems.append(f"{path.relative_to(ROOT)}: {node.module} не содержит {alias.name}")
         self.assertEqual(problems, [])
 
-    def test_tomorrow_brief_modules_are_wired(self):
+    def test_task_checkin_modules_are_wired(self):
         main = (ROOT / "main.py").read_text(encoding="utf-8")
-        self.assertIn("TomorrowBriefDispatcher", main)
-        self.assertIn("TommorowBriefService", main)
-        for name in ("tomorrow_brief_dispatcher.py", "tomorrow_brief_generator.py", "tomorrow_brief_service.py"):
-            self.assertTrue((ROOT / "services" / name).exists())
+        self.assertIn("TaskCheckinDispatcher", main)
+        self.assertIn("TaskCheckinRepository", main)
+        self.assertIn("task_checkin", main)
+        self.assertIn("checkins=task_checkins", main)
+        self.assertTrue((ROOT / "services" / "task_checkin" / "dispatcher.py").exists())
+        self.assertTrue((ROOT / "services" / "task_checkin" / "repository.py").exists())
 
     def test_imported_names_are_not_shadowed_inside_functions(self):
         bad = []
@@ -120,7 +122,7 @@ class HandlerTests(unittest.TestCase):
     def test_workflow_data_matches_what_main_builds(self):
         main_src = (ROOT / "main.py").read_text(encoding="utf-8")
         for name in ("settings", "users", "weekly", "schedules", "feedback", "weather", "summaries", "broadcast",
-                     "guard", "events", "event_repo", "user_events"):
+                     "guard", "events", "event_repo", "user_events", "checkins"):
             self.assertIn(f"{name}=", re.search(r"dp\.workflow_data\.update\((.*?)\n    \)", main_src, re.S).group(1), name)
 
     def test_every_button_has_a_handler(self):

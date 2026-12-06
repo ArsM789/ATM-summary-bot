@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from database.models import UserEvent
 from services.event_schedule import rule_from_event, start_datetime
+
+UTC = timezone.utc
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,17 +23,38 @@ WINDOW_SECONDS = 15 * 60
 MIN_REMAINING_SECONDS = 60 * 60
 
 
-def checkin_candidate(event: UserEvent, now_ts: float) -> CheckinCandidate | None:
-    """Возвращает событие, если его точка уточнения попала в окно прохода.
+def occurrence_key_for(event: UserEvent) -> str | None:
+    """Канонический идентификатор конкретного разового вхождения."""
+    if event.recurrence != "none" or not event.event_date:
+        return None
+    return f"{event.event_date}T{event.start_time}@{event.timezone}"
 
-    MVP намеренно ограничен разовыми событиями. Повторяющееся событие — правило,
-    и для него потребуется отдельное состояние на каждое вычисленное вхождение.
-    """
+
+def matches_checkin_occurrence(
+    event: UserEvent, occurrence_key: str, event_start_ts: int,
+) -> bool:
+    """Проверяет, что запись уточнения всё ещё относится к текущей версии события."""
+    if event.status != "active" or event.recurrence != "none" or not event.event_date:
+        return False
+    try:
+        start = start_datetime(rule_from_event(event), date.fromisoformat(event.event_date))
+    except (ValueError, TypeError, KeyError):
+        return False
+    checkin_ts = int(start.timestamp()) - LEAD_SECONDS
+    return (
+        occurrence_key_for(event) == occurrence_key
+        and int(start.timestamp()) == int(event_start_ts)
+        and event.effective_from <= checkin_ts
+    )
+
+
+def checkin_candidate(event: UserEvent, now_ts: float) -> CheckinCandidate | None:
+    """MVP ограничен разовыми событиями; повторения требуют отдельного состояния вхождений."""
     if event.status != "active" or event.recurrence != "none" or not event.event_date:
         return None
     try:
         rule = rule_from_event(event)
-        start = start_datetime(rule, datetime.fromisoformat(event.event_date).date())
+        start = start_datetime(rule, date.fromisoformat(event.event_date))
     except (ValueError, TypeError, KeyError):
         return None
 
@@ -42,17 +65,13 @@ def checkin_candidate(event: UserEvent, now_ts: float) -> CheckinCandidate | Non
         return None
     if start_ts - now_ts < MIN_REMAINING_SECONDS:
         return None
-    # Если событие создали/изменили уже после планового момента вопроса,
-    # не задаём устаревший вопрос сразу после изменения.
     if event.effective_from > checkin_ts:
         return None
 
-    return CheckinCandidate(
-        event=event,
-        start=start,
-        occurrence_key=f"{event.event_date}T{event.start_time}@{event.timezone}",
-        checkin_ts=checkin_ts,
-    )
+    key = occurrence_key_for(event)
+    if key is None:
+        return None
+    return CheckinCandidate(event=event, start=start, occurrence_key=key, checkin_ts=checkin_ts)
 
 
 def format_checkin_question(candidate: CheckinCandidate) -> str:

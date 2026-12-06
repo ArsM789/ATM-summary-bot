@@ -6,6 +6,10 @@ import time
 
 from database.database import Database
 
+# Telegram send + запись результата не образуют общую транзакцию. Зависшие pending
+# закрываем по lease, чтобы процессный сбой не блокировал запись навсегда.
+PENDING_LEASE_SECONDS = 15 * 60
+
 
 @dataclass(frozen=True, slots=True)
 class TaskCheckin:
@@ -33,9 +37,11 @@ class TaskCheckinRepository:
             answered_at=row["answered_at"],
         )
 
-    async def claim(self, *, user_id: int, event_id: int, occurrence_key: str,
-                    event_start_ts: int, now_ts: int | None = None) -> TaskCheckin | None:
-        """Атомарно резервирует одно уточнение. Повторный запуск не создаёт дубль."""
+    async def claim(
+        self, *, user_id: int, event_id: int, occurrence_key: str,
+        event_start_ts: int, now_ts: int | None = None,
+    ) -> TaskCheckin | None:
+        """Атомарно резервирует одно уточнение; уникальный ключ защищает от дублей."""
         now = int(time.time()) if now_ts is None else int(now_ts)
         async with self._db.transaction() as conn:
             cursor = await conn.execute(
@@ -51,6 +57,28 @@ class TaskCheckinRepository:
             row = await cursor.fetchone()
         return self._model(row)
 
+    async def expire_stale_pending(
+        self, now_ts: int | None = None, lease_seconds: int = PENDING_LEASE_SECONDS,
+    ) -> int:
+        """Закрывает резервации, оставшиеся pending после падения процесса."""
+        now = int(time.time()) if now_ts is None else int(now_ts)
+        if lease_seconds <= 0:
+            raise ValueError("lease_seconds должен быть положительным")
+        return await self._db.execute(
+            "UPDATE task_checkins SET status='expired', updated_at=? "
+            "WHERE status='pending' AND updated_at <= ?",
+            (now, now - lease_seconds),
+        )
+
+    async def expire_due_sent(self, now_ts: int | None = None) -> int:
+        """Закрывает unanswered-приглашения после начала события."""
+        now = int(time.time()) if now_ts is None else int(now_ts)
+        return await self._db.execute(
+            "UPDATE task_checkins SET status='expired', updated_at=? "
+            "WHERE status='sent' AND event_start_ts <= ?",
+            (now, now),
+        )
+
     async def mark_sent(self, checkin_id: int, now_ts: int | None = None) -> bool:
         now = int(time.time()) if now_ts is None else int(now_ts)
         return await self._db.execute(
@@ -58,28 +86,31 @@ class TaskCheckinRepository:
             "WHERE id=? AND status='pending'", (now, now, checkin_id)
         ) == 1
 
-    async def mark_answered(self, user_id: int, checkin_id: int, response: str,
-                            now_ts: int | None = None) -> bool:
+    async def mark_answered(
+        self, user_id: int, checkin_id: int, response: str, now_ts: int | None = None,
+    ) -> bool:
         if response not in {"confirm", "reschedule", "cancel", "done", "unclear"}:
             raise ValueError("Недопустимый ответ на уточнение")
         now = int(time.time()) if now_ts is None else int(now_ts)
         return await self._db.execute(
             "UPDATE task_checkins SET status='answered', response=?, answered_at=?, updated_at=? "
-            "WHERE id=? AND user_id=? AND status='sent'",
-            (response, now, now, checkin_id, user_id),
+            "WHERE id=? AND user_id=? AND status='sent' AND event_start_ts > ?",
+            (response, now, now, checkin_id, user_id, now),
         ) == 1
 
-    async def mark_expired(self, checkin_id: int, now_ts: int | None = None) -> bool:
+    async def expire_sent(self, user_id: int, checkin_id: int, now_ts: int | None = None) -> bool:
         now = int(time.time()) if now_ts is None else int(now_ts)
         return await self._db.execute(
             "UPDATE task_checkins SET status='expired', updated_at=? "
-            "WHERE id=? AND status='pending'", (now, checkin_id)
+            "WHERE id=? AND user_id=? AND status='sent'",
+            (now, checkin_id, user_id),
         ) == 1
 
-    async def latest_sent(self, user_id: int) -> TaskCheckin | None:
+    async def latest_sent(self, user_id: int, now_ts: int | None = None) -> TaskCheckin | None:
+        now = int(time.time()) if now_ts is None else int(now_ts)
         row = await self._db.fetchone(
-            "SELECT * FROM task_checkins WHERE user_id=? AND status='sent' "
-            "ORDER BY sent_at DESC, id DESC LIMIT 1", (user_id,)
+            "SELECT * FROM task_checkins WHERE user_id=? AND status='sent' AND event_start_ts > ? "
+            "ORDER BY sent_at DESC, id DESC LIMIT 1", (user_id, now)
         )
         return self._model(row) if row else None
 

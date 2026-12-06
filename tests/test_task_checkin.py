@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from database.models import UserEvent
 from services.task_checkin.parser import CheckinIntent, parse_checkin
-from services.task_checkin.policy import checkin_candidate, format_checkin_question
+from services.task_checkin.policy import checkin_candidate, format_checkin_question, matches_checkin_occurrence
 
 
 class CheckinParserTests(unittest.TestCase):
@@ -80,6 +80,22 @@ class CheckinPolicyTests(unittest.TestCase):
         candidate = checkin_candidate(self.event, self.now)
         self.assertEqual(format_checkin_question(candidate),
                          "У тебя тренировка 10.12 в 16:00. Всё в силе?")
+
+    def test_old_checkin_does_not_match_edited_event(self):
+        candidate = checkin_candidate(self.event, self.now)
+        self.assertIsNotNone(candidate)
+        start_ts = int(candidate.start.timestamp())
+        self.assertTrue(matches_checkin_occurrence(self.event, candidate.occurrence_key, start_ts))
+
+        edited_date = replace(self.event, event_date="2026-12-11", effective_from=int(self.now) + 1)
+        self.assertFalse(matches_checkin_occurrence(edited_date, candidate.occurrence_key, start_ts))
+
+    def test_checkin_is_invalidated_by_any_later_event_edit(self):
+        candidate = checkin_candidate(self.event, self.now)
+        edited = replace(self.event, effective_from=candidate.checkin_ts + 1)
+        self.assertFalse(matches_checkin_occurrence(
+            edited, candidate.occurrence_key, int(candidate.start.timestamp())
+        ))
 
 
 if __name__ == "__main__":

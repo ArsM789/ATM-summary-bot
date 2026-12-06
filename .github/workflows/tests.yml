@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [feature/task-checkins]
+    branches: [feature/task-checkins, hardening/task-checkins]
   pull_request:
     branches: [main]
 

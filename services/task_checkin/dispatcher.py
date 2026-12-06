@@ -18,14 +18,23 @@ logger = logging.getLogger(__name__)
 
 
 class TaskCheckinDispatcher:
-    def __init__(self, bot: Any, users: UserRepository, events: UserEventRepository,
-                 checkins: TaskCheckinRepository, *, send=send_message_safe, concurrency: int = 5) -> None:
+    def __init__(
+        self, bot: Any, users: UserRepository, events: UserEventRepository,
+        checkins: TaskCheckinRepository, *, send=send_message_safe, concurrency: int = 5,
+    ) -> None:
+        if concurrency < 1:
+            raise ValueError("concurrency должен быть не меньше 1")
         self._bot, self._users, self._events, self._checkins = bot, users, events, checkins
         self._send = send
         self._semaphore = asyncio.Semaphore(concurrency)
 
     async def run_once(self, now_utc: datetime | None = None) -> Counter:
         now_ts = int((now_utc or datetime.now(timezone.utc)).timestamp())
+
+        # Восстановление после падения и закрытие вопросов, на которые уже поздно отвечать.
+        await self._checkins.expire_stale_pending(now_ts)
+        await self._checkins.expire_due_sent(now_ts)
+
         pairs = await self._events.list_active_with_users()
         candidates = []
         for event, user in pairs:
@@ -75,8 +84,12 @@ class TaskCheckinDispatcher:
             self._bot, user_id, format_checkin_question(current), reply_markup=keyboard
         )
         if result.status is SendStatus.SENT:
-            await self._checkins.mark_sent(claim.id, now_ts)
-            return "sent"
+            if await self._checkins.mark_sent(claim.id, now_ts):
+                return "sent"
+            # Не отправляем повторно автоматически: Telegram не поддерживает idempotency key
+            # для sendMessage, поэтому повтор мог бы создать дубликат после неопределённого сбоя.
+            logger.error("Сообщение check-in отправлено, но запись #%s не перешла в sent", claim.id)
+            return "delivery_state_lost"
         await self._checkins.mark_expired(claim.id, now_ts)
         if result.status is SendStatus.BLOCKED:
             await self._users.set_bot_blocked(user_id, True)

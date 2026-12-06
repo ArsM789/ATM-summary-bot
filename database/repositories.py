@@ -803,6 +803,46 @@ class UserEventRepository:
              fields["remind_before_min"], fields["timezone"], int(time.time()), event_id, user_id, EVENT_TYPE),
         ) > 0
 
+    async def update_from_checkin(
+        self, user_id: int, event_id: int, fields: dict, *,
+        expected_effective_from: int, expected_event_date: str | None,
+        expected_start_time: str, expected_timezone: str,
+    ) -> bool:
+        """Оптимистичное обновление только той версии разового события, о которой спрашивали."""
+        validate_event_fields(fields)
+        return await self._db.execute(
+            "UPDATE calendar_events SET title=?, event_date=?, start_time=?, end_time=?, recurrence=?, "
+            "weekdays_mask=?, month_day=?, duration_min=?, remind_before_min=?, timezone=?, "
+            "effective_from=MAX(?, effective_from + 1) "
+            "WHERE id=? AND user_id=? AND event_type=? AND status='active' AND recurrence='none' "
+            "AND effective_from=? AND event_date=? AND start_time=? AND timezone=?",
+            (
+                fields["title"].strip(), fields.get("event_date"), fields["start_time"], fields.get("end_time"),
+                fields["recurrence"], fields.get("weekdays_mask", 0), fields.get("month_day"),
+                fields["duration_min"], fields["remind_before_min"], fields["timezone"], int(time.time()),
+                event_id, user_id, EVENT_TYPE, expected_effective_from, expected_event_date,
+                expected_start_time, expected_timezone,
+            ),
+        ) == 1
+
+    async def set_status_from_checkin(
+        self, user_id: int, event_id: int, status: str, *,
+        expected_effective_from: int, expected_event_date: str | None,
+        expected_start_time: str, expected_timezone: str,
+    ) -> bool:
+        """Закрывает событие только если его версия и вхождение не менялись после check-in."""
+        if status not in {"disabled", "done"}:
+            raise ValueError("Недопустимый статус для check-in")
+        return await self._db.execute(
+            "UPDATE calendar_events SET status=?, effective_from=MAX(?, effective_from + 1) "
+            "WHERE id=? AND user_id=? AND event_type=? AND status='active' AND recurrence='none' "
+            "AND effective_from=? AND event_date=? AND start_time=? AND timezone=?",
+            (
+                status, int(time.time()), event_id, user_id, EVENT_TYPE, expected_effective_from,
+                expected_event_date, expected_start_time, expected_timezone,
+            ),
+        ) == 1
+
     async def set_status(self, user_id: int, event_id: int, status: str, *, max_active: int | None = None) -> str:
         """active/disabled. Возвращает: ok | missing | done | limit | same. Включение проверяет лимит."""
         if status not in ("active", "disabled"):
