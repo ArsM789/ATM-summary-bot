@@ -120,7 +120,7 @@ class FocusedWeatherOutputTests(unittest.TestCase):
         text = self.generator.generate_weather_only(self.context, "weather")
         self.assertIn("Погода · Сегодня", text)
         self.assertIn("Дождь", text)
-        self.assertIn("сейчас", text)
+        self.assertIn("Сейчас", text)
         self.assertNotIn("Надеть:", text)
         self.assertNotIn("урок", text)
         self.assertNotIn("Ближайшая задача", text)

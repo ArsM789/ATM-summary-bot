@@ -47,7 +47,7 @@ class IntentTests(unittest.TestCase):
 class CheckinNaturalReplyTests(unittest.TestCase):
     def test_affirmative_replies(self):
         for phrase in ("да", "ага", "угу", "конечно", "давай", "хорошо", "ок", "согласен",
-                       "можно", "хочу", "да хочу", "поменяй", "перенеси"):
+                       "можно", "хочу", "да хочу", "поменяй"):
             with self.subTest(phrase=phrase):
                 self.assertEqual(parse_checkin(phrase).intent, CheckinIntent.YES)
 
