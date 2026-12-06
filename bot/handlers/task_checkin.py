@@ -36,7 +36,7 @@ def _event_fields(event) -> dict:
     }
 
 
-@router.callback_query(F.data.regexp(r"^tc:\\d+:(confirm|reschedule|cancel|done)$"))
+@router.callback_query(F.data.regexp(r"^tc:\d+:(confirm|reschedule|cancel|done)$"))
 async def checkin_action(callback: CallbackQuery, user: User, state: FSMContext,
                          checkins: TaskCheckinRepository, user_events: UserEventRepository) -> None:
     parts = (callback.data or "").split(":")
@@ -124,21 +124,18 @@ async def parse_free_text_answer(message: Message, user: User, state: FSMContext
                                  checkins: TaskCheckinRepository, user_events: UserEventRepository) -> None:
     if await state.get_state() is not None:
         return
-    rows = await checkins._db.fetchall(
-        "SELECT id, event_id FROM task_checkins WHERE user_id=? AND status='sent' "
-        "ORDER BY sent_at DESC LIMIT 1", (user.telegram_id,)
-    ) if hasattr(checkins, "_db") else []
-    if not rows:
+    latest = await checkins.latest_sent(user.telegram_id)
+    if latest is None:
         return
     parsed = parse_checkin(message.text or "")
     if parsed.intent is CheckinIntent.UNCLEAR:
         return
-    row = rows[0]
-    event = await user_events.get(user.telegram_id, row["event_id"])
+    row = latest
+    event = await user_events.get(user.telegram_id, row.event_id)
     if event is None or event.status != "active":
         return
     if parsed.intent is CheckinIntent.CONFIRM:
-        await checkins.mark_answered(user.telegram_id, row["id"], "confirm")
+        await checkins.mark_answered(user.telegram_id, row.id, "confirm")
         await message.answer("Хорошо, оставляем всё как есть.")
     elif parsed.intent is CheckinIntent.CANCEL:
         await user_events.set_status(user.telegram_id, event.id, "disabled")
