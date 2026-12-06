@@ -8,6 +8,7 @@ import _shims  # noqa: F401
 
 from database.models import mask_to_weekdays
 from services.intents import Intent, detect_intent, is_cancel, normalize
+from services.task_checkin.parser import CheckinIntent, parse_checkin
 from services.quick_event import apply_quick_to_draft, parse_quick_event
 
 TODAY = date(2026, 11, 12)  # четверг
@@ -16,7 +17,10 @@ TODAY = date(2026, 11, 12)  # четверг
 class IntentTests(unittest.TestCase):
     def test_sections(self):
         cases = {
-            Intent.SUMMARY: ["сводка", "Что надеть?", "какая погода", "погода на завтра", "прогноз", "во что одеться"],
+            Intent.SUMMARY: ["сводка", "полная сводка", "покажи мой день", "что меня ждёт завтра"],
+            Intent.WEATHER: ["какая погода", "погода на завтра", "прогноз", "сколько градусов", "что на улице", "будет ли дождь"],
+            Intent.CLOTHING: ["Что надеть?", "во что одеться", "как лучше одеться", "что мне надеть"],
+            Intent.WEATHER_AND_CLOTHING: ["какая погода и что надеть", "погода и одежда на завтра"],
             Intent.LESSONS: ["расписание", "Покажи расписание", "какие уроки", "уроки на завтра"],
             Intent.EVENTS: ["мои события", "события", "задачи", "мои задачи", "напоминания"],
             Intent.SETTINGS: ["настройки", "часовой пояс", "поменять город"],
@@ -36,6 +40,29 @@ class IntentTests(unittest.TestCase):
         self.assertEqual(normalize("  Ёлка,  ПРИВЕТ!! "), "елка привет")
         self.assertTrue(is_cancel("  ОТМЕНА "))
         self.assertFalse(is_cancel("отмена урока"))                      # только отдельное слово, а не фраза
+
+
+class CheckinNaturalReplyTests(unittest.TestCase):
+    def test_affirmative_replies(self):
+        for phrase in ("да", "ага", "угу", "конечно", "давай", "хорошо", "ок", "согласен",
+                       "можно", "хочу", "да хочу", "поменяй", "перенеси"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(parse_checkin(phrase).intent, CheckinIntent.YES)
+
+    def test_negative_replies(self):
+        for phrase in ("нет", "неа", "не", "нет, спасибо", "не надо", "не нужно", "не хочу",
+                       "ничего не меняй", "оставь как есть", "всё по плану", "без изменений"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(parse_checkin(phrase).intent, CheckinIntent.NO)
+
+    def test_uncertain_replies_are_not_yes_or_no(self):
+        for phrase in ("не уверен", "не знаю", "может быть", "наверное", "посмотрим"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(parse_checkin(phrase).intent, CheckinIntent.UNCLEAR)
+
+    def test_yes_no_without_checkin_context_are_not_global_intents(self):
+        self.assertIsNone(detect_intent("да"))
+        self.assertIsNone(detect_intent("нет"))
 
 
 class QuickEventTests(unittest.TestCase):

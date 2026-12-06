@@ -7,6 +7,9 @@ from enum import Enum
 
 class Intent(str, Enum):
     SUMMARY = "summary"
+    WEATHER = "weather"
+    CLOTHING = "clothing"
+    WEATHER_AND_CLOTHING = "weather_and_clothing"
     LESSONS = "lessons"
     EVENTS = "events"
     SETTINGS = "settings"
@@ -44,30 +47,72 @@ def is_cancel(text: str) -> bool:
     return normalize(text) in {normalize(w) for w in CANCEL_WORDS}
 
 
+_SUMMARY_PHRASES = (
+    "сводка", "полная сводка", "мой день", "что меня ждет", "что меня ждёт",
+    "что сегодня по плану", "план на сегодня", "план на завтра", "что у меня сегодня",
+    "что у меня завтра", "покажи мой день",
+)
+_WEATHER_MARKERS = (
+    "погод", "прогноз", "температур", "градус", "осадк", "дожд", "снег", "ветер",
+    "мороз", "за окном", "на улице", "тепло ли", "холодно ли", "будет ли тепло",
+)
+_CLOTHING_PHRASES = (
+    "что надеть", "что одеть", "во что одеться", "как одеться", "как одеваться",
+    "в чем выйти", "в чём выйти", "какую одежду", "что выбрать из одежды",
+    "что лучше надеть", "как лучше одеться", "что мне надеть", "во что мне одеться",
+)
+_CLOTHING_MARKERS = ("одеть", "одев",)
+
+
+def _has_phrase(text: str, phrase: str) -> bool:
+    return re.search(r"(?<!\\w)" + re.escape(phrase) + r"(?!\\w)", text, flags=re.UNICODE) is not None
+
+
+def _has_any_phrase(text: str, phrases: tuple[str, ...]) -> bool:
+    return any(_has_phrase(text, phrase) for phrase in phrases)
+
+
+def _has_any_marker(text: str, markers: tuple[str, ...]) -> bool:
+    return any(re.search(r"(?<!\\w)" + re.escape(marker) + r"\\w*", text, flags=re.UNICODE) for marker in markers)
+
+
 def detect_intent(text: str) -> Intent | None:
-    """Определяет, чего хочет пользователь, по короткой реплике. None — не поняли."""
-    t = normalize(text)
-    if not t or len(t.split()) > 14:
+    """Определяет раздел по естественной фразе. Короткие «да/нет» без контекста не маршрутизируются."""
+    value = normalize(text)
+    if not value or len(value.split()) > 20:
         return None
-    if t in {normalize(w) for w in CANCEL_WORDS}:
+    if value in {normalize(word) for word in CANCEL_WORDS}:
         return Intent.CANCEL
-    if t in _HOME_WORDS:
+    if value in _HOME_WORDS:
         return Intent.HOME
-    if t in {"помощь", "help", "справка", "инструкция", "start"} or any(
-            k in t for k in ("как пользоваться", "что умеешь", "что ты умеешь", "как это работает", "что ты можешь")):
+    if value in {"помощь", "help", "справка", "инструкция", "start"} or _has_any_phrase(
+        value, ("как пользоваться", "что умеешь", "что ты умеешь", "как это работает", "что ты можешь")
+    ):
         return Intent.HELP
-    if any(t.startswith(v) for v in _ADD_VERBS) and len(t.split()) >= 2:
+
+    # Команды создания события имеют приоритет над словами «задача», «урок» и т. п.
+    if any(value.startswith(verb) for verb in _ADD_VERBS) and len(value.split()) >= 2:
         return Intent.ADD_EVENT
-    if any(phrase in t for phrase in NEW_YEAR_PHRASES):
+    if _has_any_phrase(value, NEW_YEAR_PHRASES):
         return Intent.NEW_YEAR
-    if any(k in t for k in ("сводк", "погод", "что надеть", "во что одеться", "что одеть", "прогноз", "одеваться", "одеться")):
+    if _has_any_phrase(value, _SUMMARY_PHRASES) or _has_any_marker(value, ("сводк",)):
         return Intent.SUMMARY
-    if "событи" in t or "задач" in t or "напомин" in t or "кружок" in t or "кружки" in t:
+
+    wants_weather = _has_any_marker(value, _WEATHER_MARKERS)
+    wants_clothing = _has_any_phrase(value, _CLOTHING_PHRASES) or _has_any_marker(value, _CLOTHING_MARKERS)
+    if wants_weather and wants_clothing:
+        return Intent.WEATHER_AND_CLOTHING
+    if wants_clothing:
+        return Intent.CLOTHING
+    if wants_weather:
+        return Intent.WEATHER
+
+    if _has_any_marker(value, ("событи", "задач", "напомин", "кружок", "кружки", "план")):
         return Intent.EVENTS
-    if "расписан" in t or "уроки" in t or "уроков" in t or "предмет" in t:
+    if _has_any_marker(value, ("расписан", "урок", "предмет", "заняти")):
         return Intent.LESSONS
-    if any(k in t for k in ("настройк", "часовой пояс", "часовой", "сменить город", "поменять город", "мой город")):
+    if _has_any_marker(value, ("настройк", "часовой пояс", "часовой", "сменить город", "поменять город", "мой город")):
         return Intent.SETTINGS
-    if any(k in t for k in ("ошибк", "баг", "предложени", "отзыв", "жалоб", "не работает", "сломал")):
+    if _has_any_marker(value, ("ошибк", "баг", "предложени", "отзыв", "жалоб", "не работает", "сломал")):
         return Intent.FEEDBACK
     return None

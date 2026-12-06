@@ -109,6 +109,46 @@ class CompactFormatTests(unittest.TestCase):
             self.assertLess(len(text), 900, seed)
 
 
+class FocusedWeatherOutputTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
+        self.report = make_report(self.now.date(), temp=3, feels=0, swing=3, code=63, prob=70, precip=0.6, gust=9)
+        self.generator = SummaryGenerator(rng=random.Random(3))
+        self.context = SummaryContext(make_user(), {}, self.now, self.report, address="Сеня")
+
+    def test_weather_only_has_no_schedule_or_clothing(self):
+        text = self.generator.generate_weather_only(self.context, "weather")
+        self.assertIn("Погода · Сегодня", text)
+        self.assertIn("Дождь", text)
+        self.assertIn("сейчас", text)
+        self.assertNotIn("Надеть:", text)
+        self.assertNotIn("урок", text)
+        self.assertNotIn("Ближайшая задача", text)
+
+    def test_clothing_only_is_focused_and_contains_recommendation(self):
+        text = self.generator.generate_weather_only(self.context, "clothing")
+        self.assertIn("Что надеть · Сегодня", text)
+        self.assertIn("Надеть:", text)
+        self.assertNotIn("урок", text)
+        self.assertNotIn("Ближайшая задача", text)
+
+    def test_combined_weather_and_clothing(self):
+        text = self.generator.generate_weather_only(self.context, "both")
+        self.assertIn("Погода и одежда · Сегодня", text)
+        self.assertIn("Дождь", text)
+        self.assertIn("Надеть:", text)
+
+    def test_unavailable_weather_does_not_invent_advice(self):
+        context = SummaryContext(make_user(), {}, self.now, None)
+        text = self.generator.generate_weather_only(context, "clothing")
+        self.assertIn("прогноз", text.lower())
+        self.assertNotIn("Надеть:", text)
+
+    def test_unknown_mode_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.generator.generate_weather_only(self.context, "everything")
+
+
 class NextTaskBlockTests(DbCase):
     async def asyncSetUp(self):
         await super().asyncSetUp()

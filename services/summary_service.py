@@ -82,6 +82,38 @@ class SummaryService:
         )
         return SummaryResult(text=text, weather_ok=report is not None)
 
+    async def build_weather(
+        self, user: User, mode: str, now: datetime | None = None
+    ) -> SummaryResult:
+        """Короткий погодный ответ без загрузки расписания и списка событий."""
+        if mode not in {"weather", "clothing", "both"}:
+            raise ValueError(f"Неизвестный режим погодного ответа: {mode!r}")
+
+        local_now = now if now is not None else now_in(user.timezone)
+        started = time.monotonic()
+        try:
+            report = await self._weather.get_report(
+                user.city, user.latitude, user.longitude, user.timezone
+            )
+        except WeatherUnavailableError as exc:
+            logger.error("Погода недоступна для пользователя %s: %s", user.telegram_id, exc)
+            report = None
+            await self._events.log(
+                "weather", f"Open-Meteo недоступен: {str(exc)[:120]}", level="warning",
+                throttle_key="weather-down",
+            )
+
+        elapsed = time.monotonic() - started
+        if report is not None and elapsed > SLOW_WEATHER_SECONDS:
+            await self._events.log(
+                "delay", f"Open-Meteo отвечает медленно: {elapsed:.1f} с", level="warning",
+                throttle_key="weather-slow",
+            )
+
+        context = SummaryContext(user=user, schedule={}, now=local_now, report=report)
+        text = self._generator.generate_weather_only(context, mode)
+        return SummaryResult(text=text, weather_ok=report is not None)
+
     async def _next_event(self, user: User, local_now: datetime) -> NextEvent | None:
         """Ближайшая по времени задача пользователя на сегодня (начало не раньше «сейчас» и в тот же местный день).
         Несколько задач — берётся самая ранняя; нет задач — None (блок в сводке не выводится). Только свои события."""

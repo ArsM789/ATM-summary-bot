@@ -50,6 +50,14 @@ async def natural_text(message: Message, user: User, state: FSMContext, settings
     intent = detect_intent(message.text or "")
     if intent is Intent.SUMMARY:
         await show_summary(message, user, summaries, guard, fresh=True)
+    elif intent in (Intent.WEATHER, Intent.CLOTHING, Intent.WEATHER_AND_CLOTHING):
+        mode = {
+            Intent.WEATHER: "weather",
+            Intent.CLOTHING: "clothing",
+            Intent.WEATHER_AND_CLOTHING: "both",
+        }[intent]
+        result = await summaries.build_weather(user, mode)
+        await reply(message, result.text, fresh=True)
     elif intent is Intent.LESSONS:
         await show_overview(message, user, weekly, fresh=True)
     elif intent is Intent.EVENTS:

@@ -142,6 +142,68 @@ class SummaryGenerator:
 
 
 
+    def generate_weather_only(self, ctx: SummaryContext, mode: str) -> str:
+        """Короткий ответ на запрос погоды/одежды без расписания и остальных блоков сводки."""
+        if mode not in {"weather", "clothing", "both"}:
+            raise ValueError(f"Неизвестный режим погодного ответа: {mode!r}")
+
+        focus = resolve_focus(ctx.now)
+        day_label = "Завтра" if focus.is_tomorrow else "Сегодня"
+        city = esc(ctx.user.city)
+        if ctx.report is None:
+            if mode == "clothing":
+                return f"Не могу надёжно подобрать одежду: прогноз для {city} сейчас недоступен."
+            return f"Погода для {city} сейчас недоступна. Попробуй запросить её немного позже."
+
+        advice = advise(self._facts(ctx.report, focus))
+        report = ctx.report
+        sky = describe_code(advice.facts.dominant_code)
+        forecast = report.day(focus.focus_date)
+        headline = capitalize_first(sky.text)
+        if forecast is not None:
+            headline += f", {fmt_span(forecast.temp_min, forecast.temp_max)}"
+
+        title = {
+            "weather": f"Погода · {day_label}",
+            "clothing": f"Что надеть · {day_label}",
+            "both": f"Погода и одежда · {day_label}",
+        }[mode]
+        lines = [f"{sky.emoji} <b>{headline}</b>"]
+
+        if mode in {"weather", "both"}:
+            details: list[str] = []
+            if not focus.is_tomorrow:
+                current = report.current
+                current_text = f"Сейчас {fmt_temp(current.temp)}"
+                if abs(current.apparent - current.temp) >= 2:
+                    current_text += f" (ощущается как {fmt_temp(current.apparent)})"
+                details.append(current_text)
+            facts = advice.facts
+            if facts.hours_count and facts.max_wind >= 6:
+                wind = f"{self._emo('wind')} ветер {fmt_speed(facts.max_wind)}"
+                if facts.max_gust - facts.max_wind >= 4:
+                    wind += f" (порывы до {fmt_speed(facts.max_gust)})"
+                details.append(wind)
+            precip, probability = facts.precip_kind, facts.max_precip_prob
+            if precip:
+                icon = "❄️" if precip in ("snow", "mixed") else "☔"
+                already_in_headline = _PRECIP_OF_KIND.get(sky.kind) == precip
+                word = "" if already_in_headline else f"{_PRECIP_WORDS[precip][0]} "
+                details.append(
+                    f"{icon} {word}до {round_half_up(probability)}%"
+                    if probability is not None else f"{icon} {word}".strip()
+                )
+            elif probability is not None and probability >= 20:
+                details.append(f"☔ вероятность осадков до {round_half_up(probability)}%")
+            if details:
+                lines.append(" · ".join(details))
+
+        if mode in {"clothing", "both"}:
+            lines.extend(self._clothing_lines(ctx.user.telegram_id, advice))
+
+        return f"<b>{title}</b> · {city}\\n\\n<blockquote>" + "\\n".join(lines) + "</blockquote>"
+
+
     # ----------------------------- выбор вариантов -----------------------------
 
     def _pick(self, uid: int, key: str, options: Sequence[str]) -> str:
