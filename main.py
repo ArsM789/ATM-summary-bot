@@ -12,7 +12,7 @@ from aiogram.exceptions import TelegramNetworkError, TelegramUnauthorizedError
 from aiogram.types import BotCommand
 
 from bot.handlers import (
-    admin, errors, events as events_handlers, fallback, feedback, inline_mode, lessons, nav, onboarding,
+    admin, errors, events as events_handlers, fallback, feedback, inline_mode, lessons, nav, onboarding, task_checkin,
     schedule, settings as settings_handlers, start, summary,
 )
 from bot.keyboards.main_menu import summary_keyboard
@@ -26,6 +26,8 @@ from database.repositories import (
 from services.broadcast import BroadcastService
 from services.delivery import SummaryDispatcher
 from services.event_reminders import EventReminderDispatcher
+from services.task_checkin.dispatcher import TaskCheckinDispatcher
+from services.task_checkin.repository import TaskCheckinRepository
 from services.events import EventLog
 from services.scheduler import SummaryScheduler
 from services.summary_generator import SummaryGenerator
@@ -97,14 +99,16 @@ async def main() -> int:
         bot, users, schedules, notification_log, summaries, reply_markup=summary_keyboard(), events=events
     )
     reminders = EventReminderDispatcher(bot, users, user_events, notification_log, event_log=events)
+    task_checkins = TaskCheckinRepository(db)
+    checkin_dispatcher = TaskCheckinDispatcher(bot, users, user_events, task_checkins)
     # Один APScheduler-job на всё: сводки + напоминания о событиях (независимые исполнители одного прохода).
-    scheduler = SummaryScheduler(dispatcher, events=events, extra_runners=[reminders.run_once])
+    scheduler = SummaryScheduler(dispatcher, events=events, extra_runners=[reminders.run_once, checkin_dispatcher.run_once])
 
     dp = Dispatcher()  # FSM: MemoryStorage, ключ (бот, чат, пользователь) — состояния изолированы
     dp.workflow_data.update(
         settings=settings, users=users, weekly=weekly, schedules=schedules, feedback=feedback_repo,
         weather=weather, summaries=summaries, broadcast=broadcast, guard=InFlightGuard(),
-        events=events, event_repo=event_repo, user_events=user_events,
+        events=events, event_repo=event_repo, user_events=user_events, checkins=task_checkins,
     )
     middleware = UserMiddleware(users)
     dp.message.outer_middleware(middleware)
@@ -121,6 +125,7 @@ async def main() -> int:
     dp.include_router(settings_handlers.router)
     dp.include_router(schedule.router)
     dp.include_router(events_handlers.router)
+    dp.include_router(task_checkin.router)
     dp.include_router(feedback.router)
     dp.include_router(admin.router)
     dp.include_router(inline_mode.router)
