@@ -43,7 +43,7 @@ async def _answer_no(user_id: int, checkin_id: int, checkins: TaskCheckinReposit
         await message.answer("Хорошо, ничего не меняю. Оставляем всё как запланировано.")
 
 
-@router.callback_query(F.data.regexp(r"^tc:\\d+:(yes|no)$"))
+@router.callback_query(F.data.regexp(r"^tc:\d+:(yes|no)$"))
 async def checkin_yes_no(callback: CallbackQuery, user: User, state: FSMContext,
                          checkins: TaskCheckinRepository, user_events: UserEventRepository) -> None:
     _, raw_id, choice = (callback.data or "").split(":")
