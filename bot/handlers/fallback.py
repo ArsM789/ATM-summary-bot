@@ -72,7 +72,7 @@ async def natural_text(message: Message, user: User, state: FSMContext, settings
             "✨ Новый год уже близко!"
         )
 
-        await reply(message, text, fresh=True)
+        await reply(message, text, reply_markup=hub_keyboard(), fresh=True)
     elif intent is Intent.ADD_EVENT:
         await begin_quick_event(message, user, state, user_events, settings, message.text or "")
     else:
