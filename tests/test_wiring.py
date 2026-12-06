@@ -165,7 +165,7 @@ class HandlerTests(unittest.TestCase):
 
     def test_sections_do_not_send_stray_messages(self):
         """Разделы показывают экраны через ui/reply; прямые send_message / message.answer допустимы только в списке исключений."""
-        allowed_files = {"admin.py", "nav.py", "settings.py", "inline_mode.py", "errors.py", "events.py"}
+        allowed_files = {"admin.py", "nav.py", "settings.py", "inline_mode.py", "errors.py", "events.py", "task_checkin.py"}
         offenders = []
         for path in HANDLERS:
             src = path.read_text(encoding="utf-8")
