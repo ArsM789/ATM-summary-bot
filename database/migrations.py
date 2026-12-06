@@ -16,7 +16,7 @@ import aiosqlite
 
 logger = logging.getLogger(__name__)
 
-LATEST_VERSION = 8
+LATEST_VERSION = 9
 EVENING_TIME = "18:00"  # вечерняя сводка (на завтра) по умолчанию
 
 
@@ -235,7 +235,33 @@ async def _migrate_to_8(conn) -> None:
     await _add_column(conn, "broadcasts", "photo_unique_id", "TEXT")
 
 
-_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8}
+async def _migrate_to_9(conn: aiosqlite.Connection) -> None:
+    """Состояние проактивных уточнений по конкретному вхождению разового события."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS task_checkins (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+            event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+            occurrence_key TEXT NOT NULL,
+            event_start_ts INTEGER NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('pending','sent','answered','expired')),
+            response TEXT CHECK (response IS NULL OR response IN ('confirm','reschedule','cancel','done','unclear')),
+            sent_at INTEGER,
+            answered_at INTEGER,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            UNIQUE (user_id, event_id, occurrence_key)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_task_checkins_user_status "
+        "ON task_checkins(user_id, status, event_start_ts)"
+    )
+
+
+_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9}
 
 
 def _backup_sync(path: Path, version: int) -> Path:
