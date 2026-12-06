@@ -72,8 +72,12 @@ class ImportTests(unittest.TestCase):
                             problems.append(f"{path.relative_to(ROOT)}: {node.module} не содержит {alias.name}")
         self.assertEqual(problems, [])
 
-    def test_no_dead_modules_left(self):
-        self.assertFalse(list((ROOT / "services").glob("tomorrow_brief_*.py")))
+    def test_tomorrow_brief_modules_are_wired(self):
+        main = (ROOT / "main.py").read_text(encoding="utf-8")
+        self.assertIn("TomorrowBriefDispatcher", main)
+        self.assertIn("TommorowBriefService", main)
+        for name in ("tomorrow_brief_dispatcher.py", "tomorrow_brief_generator.py", "tomorrow_brief_service.py"):
+            self.assertTrue((ROOT / "services" / name).exists())
 
     def test_imported_names_are_not_shadowed_inside_functions(self):
         bad = []
@@ -99,7 +103,7 @@ class HandlerTests(unittest.TestCase):
     def injectable() -> set[str]:
         main_src = (ROOT / "main.py").read_text(encoding="utf-8")
         data = re.search(r"dp\.workflow_data\.update\((.*?)\n    \)", main_src, re.S).group(1)
-        return set(re.findall(r"(\w+)=", data)) | {"message", "callback", "query", "state", "bot", "user", "raw_state", "event"}
+        return set(re.findall(r"(\w+)=", data)) | {"message", "callback", "query", "state", "bot", "user", "raw_state", "event", "command"}
 
     @staticmethod
     def handler_functions():
