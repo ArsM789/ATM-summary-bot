@@ -31,6 +31,7 @@ from services.events import EventLog, NullEventLog
 from services.names import pick_address
 from services.telegram_send import SendStatus, send_message_safe
 
+
 logger = logging.getLogger(__name__)
 
 NOTIFICATION_TYPE = "event"
@@ -38,11 +39,13 @@ GRACE_SECONDS = 300
 MAX_ATTEMPTS = 3
 
 
+
+
 class EventReminderDispatcher:
     def __init__(
         self, bot: Any, users: UserRepository, events: UserEventRepository, log: NotificationLogRepository,
         *, concurrency: int = 5, send: Callable[..., Awaitable[Any]] = send_message_safe,
-        event_log: EventLog | None = None, rng: random.Random | None = None, grace_seconds: int = GRACE_SECONDS,
+        event_log: EventLog | None = None, grace_seconds: int = GRACE_SECONDS,
     ) -> None:
         self._bot = bot
         self._users = users
@@ -51,7 +54,6 @@ class EventReminderDispatcher:
         self._semaphore = asyncio.Semaphore(concurrency)
         self._send = send
         self._event_log = event_log or NullEventLog()
-        self._rng = rng or random.Random()
         self._grace = grace_seconds
         self._last_prune_hour = -1
 
@@ -120,14 +122,11 @@ class EventReminderDispatcher:
             return Outcome.SKIPPED
 
         # 3. Текст: имя (чередуем варианты обращения), реальное время до начала.
-        rule = rule_from_event(event)
-        end = end_datetime(current.start, rule.duration_min)
-        minutes_left = round((current.start.timestamp() - now_ts) / 60)
-        address = pick_address(user, self._rng)
-        if address != user.last_used_name:
-            await self._users.set_last_used_name(user_id, address)
-        text = reminder_text(address, event.title, minutes_left, current.start, end,
-                             now_utc.astimezone(current.start.tzinfo).date(), self._rng)
+        text = reminder_text(
+            event.title,
+            current.start,
+            now_utc.astimezone(current.start.tzinfo).date(),
+        )
 
         # 4. Отправка и запись результата.
         sent = await self._send(self._bot, user_id, text)

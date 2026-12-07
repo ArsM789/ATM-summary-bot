@@ -11,11 +11,48 @@ from database.models import UserEvent, mask_to_weekdays
 from services.event_schedule import LAST_DAY, end_time_text, ends_next_day
 from services.time_service import WEEKDAYS, WEEKDAYS_SHORT, format_date, weekday_name
 from utils.formatting import capitalize_first, esc, plural
+from utils.formatting import EmojiPack
+
 
 REPEAT_LABELS = {
     "none": "Без повторения", "daily": "Каждый день", "weekly": "Каждую неделю", "monthly": "Каждый месяц",
 }
 STATUS_LABELS = {"active": "активно ✅", "disabled": "отключено ⏸", "done": "завершено"}
+EVENT_EMOJI_RULES = {
+    "training": ("тренировка", "спорт", "зал", "фитнес"),
+    "lesson": ("урок", "репетитор", "английский", "математика"),
+    "doctor": ("врач", "больница", "стоматолог"),
+    "work": ("работа", "встреча", "собеседование"),
+    "birthday": ("день рождения", "деньрож"),
+    "music": ("музыка", "гитара", "пианино"),
+    "shopping": ("покупки", "магазин"),
+    "travel": ("самолёт", "перелёт", "аэропорт"),
+}
+
+EVENT_EMOJI_RULES = {
+    "training": ("тренировка", "спорт", "зал", "фитнес", "танц",),
+    "lesson": ("урок", "репетитор", "английский", "математика"),
+    "doctor": ("врач", "больница", "стоматолог"),
+    "work": ("работа", "встреча", "собеседование"),
+    "birthday": ("день рождения", "деньрож"),
+    "music": ("музыка", "гитара", "пианино"),
+    "shopping": ("покупки", "магазин"),
+    "travel": ("самолёт", "перелёт", "аэропорт"),
+}
+
+
+
+
+emoji = EmojiPack()
+
+def event_emoji(title: str) -> str:
+    normalized = title.casefold()
+
+    for key, keywords in EVENT_EMOJI_RULES.items():
+        if any(word in normalized for word in keywords):
+            return emoji(key)
+
+    return emoji("event")
 
 
 def fields_from_event(event: UserEvent) -> dict:
@@ -160,27 +197,17 @@ def _when_text(start: datetime, today: date | None) -> str:
 NEUTRAL_NAME = "друг"
 
 
-def reminder_text(
-    address: str | None, title: str, minutes_left: int, start: datetime, end: datetime,
-    today_local: date, rng: random.Random | None = None,
-) -> str:
-    """Короткое напоминание: приветствие, «через N … начнётся: Название», время. Без погоды и прочего."""
-    rng = rng or random.Random()
-    has_name = bool(address) and address.casefold() != NEUTRAL_NAME
-    name = esc(address) if has_name else ""
-    greeting = rng.choice(
-        [f"{name}, привет)", f"Привет, {name}!", f"{name}, напоминаю:"] if has_name else ["Привет!", "Напоминание:"]
-    )
-    left = format_amount(max(1, minutes_left))
+def reminder_text(title: str, start: datetime, today_local: date) -> str:
+    emoji = event_emoji(title)
     t = esc(title)
-    middle = rng.choice([
-        f"Через {left} у тебя начнётся: <b>{t}</b>.",
-        f"Через {left} начинается: <b>{t}</b>.",
-    ])
-    time_line = f"🕓 {start:%H:%M}–{end:%H:%M}"
+
     diff = (start.date() - today_local).days
-    if diff == 1:
-        time_line += " · завтра"
-    elif diff >= 2:
-        time_line += f" · {format_date(start.date())}"
-    return f"{greeting}\n\n{middle}\n\n{time_line}"
+
+    if diff == 0:
+        when = f"сегодня в <b>{start:%H:%M}</b>"
+    elif diff == 1:
+        when = f"завтра в <b>{start:%H:%M}</b>"
+    else:
+        when = f"{format_date(start.date())} в <b>{start:%H:%M}</b>"
+
+    return f"Привет! У тебя  <b>{t}</b> {emoji} — {when}."
