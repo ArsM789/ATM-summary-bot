@@ -73,7 +73,7 @@ async def got_feedback(message: Message, user: User, state: FSMContext, feedback
         return
     if len(text) > MAX_FEEDBACK_LEN:
         await reply(message, f"⚠️ Слишком длинно ({len(text)} символов). Уложись, пожалуйста, в {MAX_FEEDBACK_LEN}.\n\n" + PROMPT,
-                    reply_markup=_cancel_keyboard())
+                    reply_markup=_cancel_keyboard(), dialog=True)
         return
     if await feedback.count_since(user.telegram_id, int(time.time()) - 3600) >= MAX_PER_HOUR:
         await state.clear()
