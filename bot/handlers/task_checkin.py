@@ -11,6 +11,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
+from bot.ui import ui
 from database.models import User
 from database.repositories import UserEventRepository
 from services.event_schedule import end_time_text
@@ -48,19 +49,19 @@ def _record_matches(record, event) -> bool:
 
 async def _answer_no(
     user_id: int, checkin_id: int, checkins: TaskCheckinRepository,
-    callback: CallbackQuery | None = None, message: Message | None = None,
+    callback: CallbackQuery | None = None, message: Message | None = None, dialog: bool = False,
 ) -> bool:
     updated = await checkins.mark_answered(user_id, checkin_id, "confirm")
     if not updated:
         if callback:
             await callback.answer("Это уточнение уже закрыто.", show_alert=True)
         if message:
-            await message.answer("Это уточнение уже закрыто. Событие не изменено.")
+            await ui.show(message, "Это уточнение уже закрыто. Событие не изменено.", dialog=dialog)
         return False
     if callback:
         await callback.answer("Оставляем всё как есть.")
     if message:
-        await message.answer("Хорошо, ничего не меняю. Оставляем всё как запланировано.")
+        await ui.show(message, "Хорошо, ничего не меняю. Оставляем всё как запланировано.", dialog=dialog)
     return True
 
 
@@ -88,7 +89,7 @@ async def _close_stale(
     if callback:
         await callback.answer("Событие уже изменилось. Это уточнение закрыто.", show_alert=True)
     if message:
-        await message.answer("Событие уже изменилось. Ничего не менял.")
+        await ui.show(message, "Событие уже изменилось. Ничего не менял.", dialog=True)
 
 
 @router.callback_query(F.data.regexp(r"^tc:\d+:(yes|no)$"))
@@ -119,7 +120,8 @@ async def checkin_yes_no(
     )
     await callback.answer()
     if callback.message:
-        await callback.message.answer(
+        await ui.show(
+            callback,
             f"Понял. Что именно поменять с «{event.title}»? "
             "Для переноса укажи новую дату и время строго в формате ДД.ММ.ГГГГ ЧЧ:ММ. "
             "Если передумал — напиши «оставить как есть»."
@@ -146,13 +148,13 @@ async def apply_one_change(
             await _close_stale(user.telegram_id, checkin_id, checkins, state, message=message)
         else:
             await state.clear()
-            await message.answer("Это уточнение уже закрыто. Ничего не менял.")
+            await ui.show(message,"Это уточнение уже закрыто. Ничего не менял.", dialog=True)
         return
 
     parsed = parse_checkin(message.text or "")
     text = (message.text or "").strip()
     if parsed.intent in {CheckinIntent.NO, CheckinIntent.CONFIRM}:
-        await _answer_no(user.telegram_id, checkin_id, checkins, message=message)
+        await _answer_no(user.telegram_id, checkin_id, checkins, message=message, dialog=True)
         await state.clear()
         return
     if parsed.intent is CheckinIntent.CANCEL:
@@ -163,9 +165,9 @@ async def apply_one_change(
         )
         if changed:
             await checkins.mark_answered(user.telegram_id, checkin_id, "cancel")
-            await message.answer(f"Хорошо, «{event.title}» отключено.")
+            await ui.show(message,f"Хорошо, «{event.title}» отключено.", dialog=True)
         else:
-            await message.answer("Событие успело измениться. Ничего не менял.")
+            await ui.show(message,"Событие успело измениться. Ничего не менял.", dialog=True)
         await state.clear()
         return
     if parsed.intent is CheckinIntent.DONE and event.recurrence == "none":
@@ -176,9 +178,9 @@ async def apply_one_change(
         )
         if changed:
             await checkins.mark_answered(user.telegram_id, checkin_id, "done")
-            await message.answer(f"Отметил «{event.title}» как выполненное.")
+            await ui.show(message,f"Отметил «{event.title}» как выполненное.", dialog=True)
         else:
-            await message.answer("Событие успело измениться. Ничего не менял.")
+            await ui.show(message,"Событие успело измениться. Ничего не менял.", dialog=True)
         await state.clear()
         return
 
@@ -187,22 +189,22 @@ async def apply_one_change(
         zone = ZoneInfo(event.timezone)
         local_dt = _localize_unambiguous(naive_dt, zone)
     except (ValueError, ZoneInfoNotFoundError):
-        await message.answer(
+        await ui.show(message,
             "Не смог однозначно применить перенос. Ничего не менял. "
             "Укажи дату и время строго так: 08.12.2026 17:30."
-        )
+        , dialog=True)
         await checkins.mark_answered(user.telegram_id, checkin_id, "unclear")
         await state.clear()
         return
 
     now_ts = time.time()
     if local_dt.timestamp() <= now_ts:
-        await message.answer("Это время уже прошло. Событие не менял.")
+        await ui.show(message,"Это время уже прошло. Событие не менял.", dialog=True)
         await checkins.mark_answered(user.telegram_id, checkin_id, "unclear")
         await state.clear()
         return
     if event.recurrence != "none":
-        await message.answer("Автоматический перенос доступен только для разовых событий. Ничего не менял.")
+        await ui.show(message,"Автоматический перенос доступен только для разовых событий. Ничего не менял.", dialog=True)
         await checkins.mark_answered(user.telegram_id, checkin_id, "unclear")
         await state.clear()
         return
@@ -218,15 +220,15 @@ async def apply_one_change(
     )
     if changed:
         await checkins.mark_answered(user.telegram_id, checkin_id, "reschedule")
-        await message.answer(f"Готово, перенёс «{event.title}» на {local_dt:%d.%m.%Y в %H:%M}.")
+        await ui.show(message,f"Готово, перенёс «{event.title}» на {local_dt:%d.%m.%Y в %H:%M}.", dialog=True)
     else:
-        await message.answer("Событие успело измениться. Перенос не применён.")
+        await ui.show(message,"Событие успело измениться. Перенос не применён.", dialog=True)
     await state.clear()
 
 
 @router.message(CheckinDialog.change_details)
 async def change_details_non_text(message: Message, state: FSMContext) -> None:
-    await message.answer("Нужно указать новую дату и время текстом. Если ничего менять не нужно — напиши «нет».")
+    await ui.show(message, "Нужно указать новую дату и время текстом. Если ничего менять не нужно — напиши «нет».", dialog=True)
     await state.clear()
 
 
@@ -258,9 +260,13 @@ async def handle_natural_reply(
             checkin_id=record.id, event_id=event.id,
             occurrence_key=record.occurrence_key, event_effective_from=event.effective_from,
         )
-        await message.answer(
+        await ui.react(message, "👌")
+        await ui.show(
+            message,
             f"Хорошо, что именно поменять в «{event.title}»? "
-            "Для переноса укажи новую дату и время строго в формате ДД.ММ.ГГГГ ЧЧ:ММ."
+            "Для переноса укажи новую дату и время строго в формате ДД.ММ.ГГГГ ЧЧ:ММ.",
+            fresh=True,
+            dialog=True,
         )
         return
     if parsed.intent is CheckinIntent.CANCEL:
