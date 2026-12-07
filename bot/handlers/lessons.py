@@ -91,7 +91,7 @@ async def show_overview(event: Message | CallbackQuery, user: User, weekly: Week
                         fresh: bool = False, notice: str = "") -> None:
     """Экран «Моё расписание» (используется и из меню, и из inline-хаба)."""
     text = await _overview_text(weekly, user.telegram_id)
-    await reply(event, (notice + "\n\n" if notice else "") + text, reply_markup=overview_keyboard(), fresh=fresh)
+    await reply(event, (notice + "\n\n" if notice else "") + text, reply_markup=overview_keyboard(), fresh=fresh, dialog=True)
 
 
 @router.message(F.text.in_({BTN_LESSONS, BTN_LEGACY_SCHEDULE}))
