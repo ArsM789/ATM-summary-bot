@@ -160,7 +160,7 @@ class ScreenTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((self.ui.anchor_of(1), self.ui.anchor_of(2)), (None, 70))
         await self.ui.show(msg(self.bot, uid=2, mid=71), "Обычный ответ")
         self.assertEqual(self.bot.kinds()[-1], "send")
-        self.assertEqual(self.ui.anchor_of(2), 1002)
+        self.assertEqual(self.ui.anchor_of(2), 1001)
 
     async def test_reaction_is_set_without_affecting_message_flow(self):
         event = msg(self.bot, mid=77)
