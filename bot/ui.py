@@ -122,7 +122,7 @@ class UI:
                 return message.message_id
             except TelegramBadRequest as exc:
                 if _not_modified(exc):
-                    self.remember(user_id, message.message_id)
+                    self.remember(user_id, message.message_id, dialog=dialog)
                     return message.message_id
                 logger.debug("edit_message_text не удался (%s) — присылаю новое сообщение", exc)
             except TelegramAPIError as exc:
