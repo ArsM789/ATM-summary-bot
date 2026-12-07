@@ -25,5 +25,5 @@ async def reply(
 
 
 async def edit_or_reply(event: CallbackQuery | Message, text: str, *, reply_markup: Any = None) -> None:
-    """Ответ на inline-кнопку редактирует сообщение, на котором нажали."""
+    """Активный диалог редактируется; с обычного сообщения навигация открывает новый экран."""
     await ui.show(event, text, reply_markup)
