@@ -135,8 +135,8 @@ class UI:
 
         if dialog and fresh:
             # Новый сценарий: предыдущий экран больше не относится к новому диалогу.
-            self.forget(user_id)
-            await self.retire(bot, chat_id, self.anchor_of(user_id))
+            old_anchor = self._anchors.pop(user_id, None)
+            await self.retire(bot, chat_id, old_anchor)
 
         if dialog and not fresh:
             # Удаляем только уточнение внутри уже идущего диалога, но не бытовые сообщения
