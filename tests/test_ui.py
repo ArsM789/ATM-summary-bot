@@ -74,14 +74,14 @@ class ScreenTests(unittest.IsolatedAsyncioTestCase):
         self.bot, self.ui = FakeBot(), UI()
 
     async def test_button_press_edits_the_message_with_keyboard(self):
-        mid = await self.ui.show(cb(self.bot, mid=60), "Новый экран", "KB")
+        mid = await self.ui.show(cb(self.bot, mid=60), "Новый экран", "KB", dialog=True)
         self.assertEqual(mid, 60)
         self.assertEqual(self.bot.calls, [("edit", 1, 60, "Новый экран", "KB")])
         self.assertEqual(self.ui.anchor_of(1), 60)
 
     async def test_button_press_when_text_unchanged_is_silent(self):
         self.bot.fail["edit"] = bad("Bad Request: message is not modified")
-        await self.ui.show(cb(self.bot, mid=60), "То же", None)
+        await self.ui.show(cb(self.bot, mid=60), "То же", None, dialog=True)
         self.assertEqual(self.bot.kinds(), ["edit"])
         self.assertEqual(self.ui.anchor_of(1), 60)
 
@@ -92,9 +92,22 @@ class ScreenTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.bot.kinds(), ["edit", "send"])
         self.assertEqual(self.bot.calls[-1][0], "send")
 
+    async def test_navigation_from_ordinary_message_appends_and_strips_old_keyboard(self):
+        old = await self.ui.show(msg(self.bot, mid=77), "Погода", "weather-kb")
+        new = await self.ui.show(cb(self.bot, mid=old), "Раздел", "section-kb")
+        self.assertNotEqual(old, new)
+        self.assertEqual(self.bot.kinds(), ["send", "strip", "send"])
+        self.assertEqual(self.ui.anchor_of(1), new)
+
+    async def test_navigation_from_active_dialog_edits_in_place(self):
+        old = await self.ui.show(msg(self.bot, mid=77), "Форма", "form-kb", fresh=True, dialog=True)
+        new = await self.ui.show(cb(self.bot, mid=old), "Следующий экран", "next-kb")
+        self.assertEqual(old, new)
+        self.assertEqual(self.bot.kinds(), ["send", "edit"])
+
     async def test_button_on_deleted_message_falls_back_to_new_message(self):
         self.bot.fail["edit"] = bad("Bad Request: message to edit not found")
-        mid = await self.ui.show(cb(self.bot, mid=60), "Экран", "KB")
+        mid = await self.ui.show(cb(self.bot, mid=60), "Экран", "KB", dialog=True)
         self.assertEqual(self.bot.kinds(), ["edit", "send"])
         self.assertEqual(self.ui.anchor_of(1), mid)
         self.assertNotEqual(mid, 60)
@@ -173,8 +186,8 @@ class ScreenTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.bot.kinds(), ["delete", "send"])
 
     async def test_users_do_not_share_anchors(self):
-        await self.ui.show(cb(self.bot, uid=1, mid=60), "A")
-        await self.ui.show(cb(self.bot, uid=2, mid=70), "B")
+        await self.ui.show(cb(self.bot, uid=1, mid=60), "A", dialog=True)
+        await self.ui.show(cb(self.bot, uid=2, mid=70), "B", dialog=True)
         self.assertEqual((self.ui.anchor_of(1), self.ui.anchor_of(2)), (60, 70))
         self.ui.forget(1)
         self.assertEqual((self.ui.anchor_of(1), self.ui.anchor_of(2)), (None, 70))
