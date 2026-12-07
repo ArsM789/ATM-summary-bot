@@ -148,7 +148,7 @@ async def apply_one_change(
             await _close_stale(user.telegram_id, checkin_id, checkins, state, message=message)
         else:
             await state.clear()
-            await ui.show(message,"Это уточнение уже закрыто. Ничего не менял.", dialog=True)
+            await ui.show(message, "Это уточнение уже закрыто. Ничего не менял.", dialog=True)
         return
 
     parsed = parse_checkin(message.text or "")
@@ -165,9 +165,9 @@ async def apply_one_change(
         )
         if changed:
             await checkins.mark_answered(user.telegram_id, checkin_id, "cancel")
-            await ui.show(message,f"Хорошо, «{event.title}» отключено.", dialog=True)
+            await ui.show(message, f"Хорошо, «{event.title}» отключено.", dialog=True)
         else:
-            await ui.show(message,"Событие успело измениться. Ничего не менял.", dialog=True)
+            await ui.show(message, "Событие успело измениться. Ничего не менял.", dialog=True)
         await state.clear()
         return
     if parsed.intent is CheckinIntent.DONE and event.recurrence == "none":
@@ -178,7 +178,7 @@ async def apply_one_change(
         )
         if changed:
             await checkins.mark_answered(user.telegram_id, checkin_id, "done")
-            await ui.show(message,f"Отметил «{event.title}» как выполненное.", dialog=True)
+            await ui.show(message, f"Отметил «{event.title}» как выполненное.", dialog=True)
         else:
             await ui.show(message,"Событие успело измениться. Ничего не менял.", dialog=True)
         await state.clear()
@@ -191,20 +191,21 @@ async def apply_one_change(
     except (ValueError, ZoneInfoNotFoundError):
         await ui.show(message,
             "Не смог однозначно применить перенос. Ничего не менял. "
-            "Укажи дату и время строго так: 08.12.2026 17:30."
-            dialog=True)
+            "Укажи дату и время строго так: 08.12.2026 17:30.",
+            dialog=True,
+        )
         await checkins.mark_answered(user.telegram_id, checkin_id, "unclear")
         await state.clear()
         return
 
     now_ts = time.time()
     if local_dt.timestamp() <= now_ts:
-        await ui.show(message,"Это время уже прошло. Событие не менял.", dialog=True)
+        await ui.show(message, "Это время уже прошло. Событие не менял.", dialog=True)
         await checkins.mark_answered(user.telegram_id, checkin_id, "unclear")
         await state.clear()
         return
     if event.recurrence != "none":
-        await ui.show(message,"Автоматический перенос доступен только для разовых событий. Ничего не менял.", dialog=True)
+        await ui.show(message, "Автоматический перенос доступен только для разовых событий. Ничего не менял.", dialog=True)
         await checkins.mark_answered(user.telegram_id, checkin_id, "unclear")
         await state.clear()
         return
@@ -220,9 +221,9 @@ async def apply_one_change(
     )
     if changed:
         await checkins.mark_answered(user.telegram_id, checkin_id, "reschedule")
-        await ui.show(message,f"Готово, перенёс «{event.title}» на {local_dt:%d.%m.%Y в %H:%M}.", dialog=True)
+        await ui.show(message, f"Готово, перенёс «{event.title}» на {local_dt:%d.%m.%Y в %H:%M}.", dialog=True)
     else:
-        await ui.show(message,"Событие успело измениться. Перенос не применён.", dialog=True)
+        await ui.show(message, "Событие успело измениться. Перенос не применён.", dialog=True)
     await state.clear()
 
 
