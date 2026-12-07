@@ -92,6 +92,14 @@ class ScreenTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.bot.kinds(), ["edit", "send"])
         self.assertEqual(self.bot.calls[-1][0], "send")
 
+    async def test_explicit_append_callback_preserves_source_screen(self):
+        self.ui.remember(1, 60, dialog=True)
+        mid = await self.ui.show(cb(self.bot, mid=60), "Новая сводка", "summary-kb",
+                                 dialog=False, append_callback=True)
+        self.assertNotEqual(mid, 60)
+        self.assertEqual(self.bot.kinds(), ["strip", "send"])
+        self.assertEqual(self.ui.anchor_of(1), mid)
+
     async def test_navigation_from_ordinary_message_appends_and_strips_old_keyboard(self):
         old = await self.ui.show(msg(self.bot, mid=77), "Погода", "weather-kb")
         new = await self.ui.show(cb(self.bot, mid=old), "Раздел", "section-kb")
