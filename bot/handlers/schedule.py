@@ -48,7 +48,7 @@ async def show_times(event: Message | CallbackQuery, user: User, schedules: Sche
     text, entries = await _list_text(user, schedules)
     if notice:
         text = f"{notice}\n\n{text}"
-    await reply(event, text, reply_markup=times_keyboard(entries), fresh=fresh)
+    await reply(event, text, reply_markup=times_keyboard(entries), fresh=fresh, dialog=True)
 
 
 @router.message(Command("schedule"))
@@ -152,7 +152,7 @@ async def got_time(message: Message, user: User, schedules: ScheduleRepository, 
     value = parse_hhmm(message.text or "")
     if value is None:
         await reply(message, "⚠️ Не похоже на время. Нужен формат <b>ЧЧ:ММ</b>, например <code>07:30</code> или <code>21:05</code>.",
-                    reply_markup=cancel_keyboard(back))
+                    reply_markup=cancel_keyboard(back), dialog=True)
         return
     try:
         if entry_id is None:
@@ -162,7 +162,7 @@ async def got_time(message: Message, user: User, schedules: ScheduleRepository, 
             changed = await schedules.update_time(user.telegram_id, entry_id, value)
             note = f"✅ Время изменено на <b>{value}</b>." if changed else "Это время уже удалено."
     except DuplicateTimeError:
-        await reply(message, f"⚠️ Время <b>{value}</b> уже есть в списке. Напиши другое (ЧЧ:ММ).", reply_markup=cancel_keyboard(back))
+        await reply(message, f"⚠️ Время <b>{value}</b> уже есть в списке. Напиши другое (ЧЧ:ММ).", reply_markup=cancel_keyboard(back), dialog=True)
         return
     except ScheduleLimitError:
         await state.clear()

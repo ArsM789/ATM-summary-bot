@@ -26,13 +26,13 @@ ACTION = "summary"
 
 
 async def show_summary(event: Message | CallbackQuery, user: User, summaries: SummaryService, guard: InFlightGuard,
-                       *, fresh: bool = False) -> None:
+                       *, fresh: bool = False, append_callback: bool = False) -> None:
     """Собирает и показывает сводку. Двойной тап не запускает вторую сборку."""
     if not guard.try_acquire(user.telegram_id, ACTION):
         if isinstance(event, CallbackQuery):
             await event.answer("Уже готовлю…")
         else:
-            await ui.delete(event.bot, event.chat.id, event.message_id)   # лишнее нажатие меню убираем из чата
+            await event.answer("Уже готовлю…")  # входящее сообщение остаётся в истории
         return
     try:
         if isinstance(event, CallbackQuery):
@@ -40,7 +40,7 @@ async def show_summary(event: Message | CallbackQuery, user: User, summaries: Su
         else:
             await event.bot.send_chat_action(event.chat.id, ChatAction.TYPING)
         result = await summaries.build(user)
-        await ui.show(event, result.text, summary_keyboard(), fresh=fresh)
+        await ui.show(event, result.text, summary_keyboard(), fresh=fresh, dialog=False, append_callback=append_callback)
     finally:
         guard.release(user.telegram_id, ACTION)
 

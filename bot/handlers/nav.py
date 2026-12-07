@@ -40,7 +40,7 @@ async def cancel_scenario(message: Message, user: User, state: FSMContext) -> No
     had_state = await state.get_state() is not None
     await state.clear()
     notice = "Отменено." if had_state else "Отменять нечего."
-    await reply(message, f"{notice}\n\n" + hub_text(user), reply_markup=hub_keyboard(), fresh=True)
+    await reply(message, f"{notice}\n\n" + hub_text(user), reply_markup=hub_keyboard(), fresh=True, dialog=True)
 
 
 # ----------------------------------------------------------------- главное меню (inline)
@@ -49,14 +49,14 @@ async def cancel_scenario(message: Message, user: User, state: FSMContext) -> No
 async def go_home(callback: CallbackQuery, user: User, state: FSMContext) -> None:
     await state.clear()
     await callback.answer()
-    await reply(callback, hub_text(user), reply_markup=hub_keyboard())
+    await reply(callback, hub_text(user), reply_markup=hub_keyboard(), append_callback_if_ordinary=True)
 
 
 @router.callback_query(F.data == "nav:sum")
 async def go_summary(callback: CallbackQuery, user: User, state: FSMContext, summaries: SummaryService,
                      guard: InFlightGuard) -> None:
     await state.clear()
-    await show_summary(callback, user, summaries, guard)
+    await show_summary(callback, user, summaries, guard, append_callback=True)
 
 
 @router.callback_query(F.data == "nav:les")

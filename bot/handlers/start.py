@@ -44,16 +44,16 @@ def welcome_text(user: User, settings: Settings) -> str:
 @router.message(CommandStart())
 async def cmd_start(message: Message, user: User, settings: Settings, state: FSMContext) -> None:
     await state.clear()
-    await reply(message, welcome_text(user, settings), reply_markup=main_menu(), fresh=True)
+    await reply(message, welcome_text(user, settings), reply_markup=main_menu(), fresh=True, dialog=True)
 
 
 @router.message(Command("menu"))
 async def cmd_menu(message: Message, user: User, state: FSMContext) -> None:
     await state.clear()
-    await reply(message, hub_text(user), reply_markup=hub_keyboard(), fresh=True)
+    await reply(message, hub_text(user), reply_markup=hub_keyboard(), fresh=True, dialog=True)
 
 
 @router.message(Command("help"))
 async def cmd_help(message: Message, state: FSMContext) -> None:
     await state.clear()
-    await reply(message, TOUR_PAGES[0], reply_markup=tour_keyboard(0), fresh=True)
+    await reply(message, TOUR_PAGES[0], reply_markup=tour_keyboard(0), fresh=True, dialog=True)

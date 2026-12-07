@@ -91,7 +91,7 @@ async def show_overview(event: Message | CallbackQuery, user: User, weekly: Week
                         fresh: bool = False, notice: str = "") -> None:
     """Экран «Моё расписание» (используется и из меню, и из inline-хаба)."""
     text = await _overview_text(weekly, user.telegram_id)
-    await reply(event, (notice + "\n\n" if notice else "") + text, reply_markup=overview_keyboard(), fresh=fresh)
+    await reply(event, (notice + "\n\n" if notice else "") + text, reply_markup=overview_keyboard(), fresh=fresh, dialog=True)
 
 
 @router.message(F.text.in_({BTN_LESSONS, BTN_LEGACY_SCHEDULE}))
@@ -216,7 +216,7 @@ async def got_lessons_text(message: Message, user: User, weekly: WeeklyScheduleR
     mode, weekday = data.get("mode"), data.get("weekday")
     if mode is None or (mode != "week" and weekday is None):
         await state.clear()
-        await reply(message, "Диалог устарел. Открой «📅 Моё расписание» заново.", reply_markup=overview_keyboard())
+        await reply(message, "Диалог устарел. Открой «📅 Моё расписание» заново.", reply_markup=overview_keyboard(), dialog=True)
         return
     if mode == "week":
         await _handle_week(message, state)
@@ -243,14 +243,14 @@ async def _handle_day(message: Message, user: User, weekly: WeeklyScheduleReposi
         if accepted:
             text += (f"\nПринято (пока не сохранено):\n{format_day_quote(accepted)}\n"
                      "Пришли исправленные строки — добавлю к принятым, или сохрани то, что есть.")
-            await reply(message, text, reply_markup=partial_keyboard())
+            await reply(message, text, reply_markup=partial_keyboard(), dialog=True)
         else:
-            await reply(message, text + "\nИсправь и пришли ещё раз.", reply_markup=input_keyboard(bool(data.get("wizard"))))
+            await reply(message, text + "\nИсправь и пришли ещё раз.", reply_markup=input_keyboard(bool(data.get("wizard"))), dialog=True)
         return
 
     if not accepted:
         await reply(message, "⚠️ Не нашёл ни одного предмета. Напиши название, например «Математика» или «Математика — 2».",
-                    reply_markup=input_keyboard(bool(data.get("wizard"))))
+                    reply_markup=input_keyboard(bool(data.get("wizard"))), dialog=True)
         return
 
     existing = await weekly.get_day(user.telegram_id, weekday) if mode == "add" else []
@@ -260,7 +260,7 @@ async def _handle_day(message: Message, user: User, weekly: WeeklyScheduleReposi
         await reply(message,
             f"Так не получится: {esc(total_error)}. Пришли список заново, покороче.",
             reply_markup=input_keyboard(bool(data.get("wizard"))),
-        )
+         dialog=True)
         return
 
     await state.update_data(pending=_items_to_data(accepted))
@@ -271,7 +271,7 @@ async def _handle_day(message: Message, user: User, weekly: WeeklyScheduleReposi
     else:
         text = f"Добавлю в конец дня <b>{_day_name(weekday).lower()}</b> — {lessons_phrase(n)}:\n{format_day_quote(accepted)}"
         verb = "Добавить"
-    await reply(message, text, reply_markup=confirm_keyboard(verb))
+    await reply(message, text, reply_markup=confirm_keyboard(verb), dialog=True)
 
 
 async def _handle_week(message: Message, state: FSMContext) -> None:
@@ -289,12 +289,12 @@ async def _handle_week(message: Message, state: FSMContext) -> None:
             "Не всё получилось разобрать:\n" + "\n".join(problems) +
             "\n\nНичего не сохранено. Исправь и пришли сообщение с неделей ещё раз целиком.",
             reply_markup=input_keyboard(False),
-        )
+         dialog=True)
         return
     days = {d: r.items for d, r in result.days.items() if r.items}
     if not days:
         await reply(message, "⚠️ Не нашёл ни одного предмета. Нужны заголовки дней и предметы под ними.",
-                    reply_markup=input_keyboard(False))
+                    reply_markup=input_keyboard(False), dialog=True)
         return
     await state.update_data(week_pending=[[d, _items_to_data(items)] for d, items in sorted(days.items())])
     blocks = [
@@ -312,7 +312,7 @@ async def _handle_week(message: Message, state: FSMContext) -> None:
     text = "Заменю расписание этих дней:\n\n" + "\n".join(blocks)
     if notes:
         text += "\n\n<i>" + " ".join(notes) + "</i>"
-    await reply(message, text, reply_markup=confirm_keyboard(f"Заменить дни ({len(days)})"))
+    await reply(message, text, reply_markup=confirm_keyboard(f"Заменить дни ({len(days)})"), dialog=True)
 
 
 async def _handle_remove(message: Message, user: User, weekly: WeeklyScheduleRepository,
@@ -321,7 +321,7 @@ async def _handle_remove(message: Message, user: User, weekly: WeeklyScheduleRep
     total = total_lessons(existing)
     numbers, error = parse_numbers(message.text or "", total)
     if error:
-        await reply(message, esc(error), reply_markup=input_keyboard(False))
+        await reply(message, esc(error), reply_markup=input_keyboard(False), dialog=True)
         return
     lessons = expand_lessons(existing)
     removed = "\n".join(f"{n}. {esc(lessons[n - 1])}" for n in numbers)
@@ -331,7 +331,7 @@ async def _handle_remove(message: Message, user: User, weekly: WeeklyScheduleRep
     await reply(message,
         f"Уберу из <b>{_day_name(weekday).lower()}</b>:\n<blockquote>{removed}</blockquote>\n{tail}",
         reply_markup=confirm_keyboard("Убрать"),
-    )
+     dialog=True)
 
 
 # ----------------------------------------------------------------- кнопки диалога

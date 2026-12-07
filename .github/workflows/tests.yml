@@ -1,10 +1,11 @@
 name: Tests
+# UI append/dialog behavior is covered by tests/test_ui.py
 
 on:
   push:
-    branches: [feature/task-checkins, hardening/task-checkins]
+    branches: [feature/task-checkins, hardening/task-checkins, feature/chat-ui-append-mode]
   pull_request:
-    branches: [main]
+    branches: [main, hardening/task-checkins]
 
 jobs:
   unittest:

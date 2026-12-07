@@ -60,7 +60,7 @@ async def show_settings(event: Message | CallbackQuery, user: User, schedules: S
     text = await _settings_text(user, schedules)
     if notice:
         text = f"{notice}\n\n{text}"
-    await reply(event, text, reply_markup=settings_keyboard(user.notifications_enabled), fresh=fresh)
+    await reply(event, text, reply_markup=settings_keyboard(user.notifications_enabled), fresh=fresh, dialog=True)
 
 
 @router.message(F.text == BTN_SETTINGS)
@@ -132,16 +132,16 @@ async def got_city(message: Message, state: FSMContext, weather: WeatherService)
     except CityNotFoundError:
         await reply(message,
             "Не нашёл такой город. Проверь написание или добавь страну: <i>Казань, Россия</i>.",
-            reply_markup=cancel_keyboard())
+            reply_markup=cancel_keyboard(), dialog=True)
         return
     except WeatherUnavailableError:
         await reply(message, "Сервис поиска городов сейчас недоступен. Попробуй через минуту.",
-                             reply_markup=cancel_keyboard())
+                             reply_markup=cancel_keyboard(), dialog=True)
         return
     await state.update_data(cities=[
         {"name": p.name, "lat": p.latitude, "lon": p.longitude, "tz": p.timezone} for p in places
     ])
-    await reply(message, "Выбери подходящий вариант:", reply_markup=cities_keyboard([p.label for p in places]))
+    await reply(message, "Выбери подходящий вариант:", reply_markup=cities_keyboard([p.label for p in places]), dialog=True)
 
 
 @router.callback_query(StateFilter(CityInput.query), F.data.regexp(r"^ct:\d$"))
@@ -206,7 +206,7 @@ async def got_timezone(message: Message, user: User, state: FSMContext, users: U
         await reply(message,
             "Не получилось распознать часовой пояс. Примеры: <code>Europe/Moscow</code>, <code>+3</code>, <code>МСК</code>.",
             reply_markup=cancel_keyboard(),
-        )
+         dialog=True)
         return
     await users.update_timezone(user.telegram_id, tz)
     await state.clear()

@@ -48,7 +48,7 @@ async def begin_feedback(event: Message | CallbackQuery, state: FSMContext, *, f
     """Экран ввода обращения (из меню, команды /feedback или inline-хаба)."""
     await state.clear()
     await state.set_state(FeedbackInput.text)
-    await reply(event, PROMPT, reply_markup=_cancel_keyboard(), fresh=fresh)
+    await reply(event, PROMPT, reply_markup=_cancel_keyboard(), fresh=fresh, dialog=True)
 
 
 @router.message(F.text == BTN_FEEDBACK)
@@ -69,16 +69,16 @@ async def got_feedback(message: Message, user: User, state: FSMContext, feedback
                        settings: Settings, bot: Bot, events: EventLog) -> None:
     text = (message.text or "").strip()
     if not text:
-        await reply(message, "⚠️ Сообщение пустое — напиши хотя бы пару слов.\n\n" + PROMPT, reply_markup=_cancel_keyboard())
+        await reply(message, "⚠️ Сообщение пустое — напиши хотя бы пару слов.\n\n" + PROMPT, reply_markup=_cancel_keyboard(), dialog=True)
         return
     if len(text) > MAX_FEEDBACK_LEN:
         await reply(message, f"⚠️ Слишком длинно ({len(text)} символов). Уложись, пожалуйста, в {MAX_FEEDBACK_LEN}.\n\n" + PROMPT,
-                    reply_markup=_cancel_keyboard())
+                    reply_markup=_cancel_keyboard(), dialog=True)
         return
     if await feedback.count_since(user.telegram_id, int(time.time()) - 3600) >= MAX_PER_HOUR:
         await state.clear()
         await reply(message, "Ты уже отправил несколько обращений за последний час. Попробуй чуть позже 🙏",
-                    reply_markup=home_keyboard())
+                    reply_markup=home_keyboard(), dialog=True)
         return
 
     feedback_id = await feedback.create(user.telegram_id, text)  # сохраняем до отправки: обращение не потеряется
@@ -91,7 +91,7 @@ async def got_feedback(message: Message, user: User, state: FSMContext, feedback
         await events.log("delivery", f"Обращение #{feedback_id} не доставлено: ADMIN_ID не задан", level="error",
                          throttle_key="feedback-no-admin")
         await reply(message, "Сейчас не могу передать сообщение автору (канал связи не настроен). Оно сохранено.",
-                    reply_markup=home_keyboard())
+                    reply_markup=home_keyboard(), dialog=True)
         return
 
     try:
@@ -101,17 +101,17 @@ async def got_feedback(message: Message, user: User, state: FSMContext, feedback
     result = await send_message_safe(bot, settings.admin_id, format_feedback_for_admin(user, text, when))
     if result.status is SendStatus.SENT:
         await feedback.set_status(feedback_id, "delivered")
-        await reply(message, "🙌 Спасибо! Сообщение передано администратору.", reply_markup=home_keyboard())
+        await reply(message, "🙌 Спасибо! Сообщение передано администратору.", reply_markup=home_keyboard(), dialog=True)
     else:
         await feedback.set_status(feedback_id, "delivery_failed")
         logger.error("Не удалось доставить обращение %s администратору: %s", feedback_id, result.error)
         await events.log("delivery", f"Обращение #{feedback_id} не доставлено админу: {str(result.error)[:120]}",
                          level="error", user_id=user.telegram_id)
         await reply(message, "Не получилось передать сообщение автору. Оно сохранено — попробуй ещё раз чуть позже.",
-                    reply_markup=home_keyboard())
+                    reply_markup=home_keyboard(), dialog=True)
 
 
 @router.message(StateFilter(FeedbackInput.text), ~F.text)
 async def feedback_not_text(message: Message) -> None:
     await reply(message, "⚠️ Пока я принимаю только текст. Напиши обращение словами.\n\n" + PROMPT,
-                reply_markup=_cancel_keyboard())
+                reply_markup=_cancel_keyboard(), dialog=True)

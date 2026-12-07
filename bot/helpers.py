@@ -1,5 +1,4 @@
-"""Мелкие помощники хендлеров. Все «ответы пользователю» идут через bot/ui.py: редактирование живого экрана
-вместо новых сообщений, удаление ввода пользователя, чистка устаревших кнопок."""
+"""Мелкие помощники хендлеров для ответов через bot/ui.py."""
 from __future__ import annotations
 
 from typing import Any
@@ -10,12 +9,21 @@ from bot.ui import ui
 from utils.formatting import MAX_TEXT, clip  # noqa: F401  (реэкспорт для обратной совместимости)
 
 
-async def reply(event: Message | CallbackQuery, text: str, *, reply_markup: Any = None, fresh: bool = False) -> None:
-    """Показывает экран: нажатие кнопки -> правим то же сообщение; ввод текста -> правим экран и удаляем ввод;
-    fresh=True (вход из меню/команды) -> убираем прошлый экран и присылаем новый внизу чата."""
-    await ui.show(event, text, reply_markup, fresh=fresh)
+async def reply(
+    event: Message | CallbackQuery,
+    text: str,
+    *,
+    reply_markup: Any = None,
+    fresh: bool = False,
+    dialog: bool | None = None,
+    append_callback: bool = False,
+    append_callback_if_ordinary: bool = False,
+) -> None:
+    """Обычный ответ добавляется в чат; dialog=True включает обновление одного FSM-экрана."""
+    await ui.show(event, text, reply_markup, fresh=fresh, dialog=dialog,
+                   append_callback=append_callback, append_callback_if_ordinary=append_callback_if_ordinary)
 
 
 async def edit_or_reply(event: CallbackQuery | Message, text: str, *, reply_markup: Any = None) -> None:
-    """Совместимость: то же, что reply, для обработчиков кнопок."""
+    """Активный диалог редактируется; с обычного сообщения навигация открывает новый экран."""
     await ui.show(event, text, reply_markup)
