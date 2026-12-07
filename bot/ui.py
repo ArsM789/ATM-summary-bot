@@ -96,7 +96,7 @@ class UI:
         kb: Any = None,
         *,
         fresh: bool = False,
-        dialog: bool = False,
+        dialog: bool | None = None,
     ) -> int | None:
         """Показывает ответ.
 
@@ -107,10 +107,10 @@ class UI:
         """
         text = clip(text)
         if _is_callback(event):
-            return await self._show_callback(event, text, kb)
-        return await self._show_message(event, text, kb, fresh=fresh, dialog=dialog)
+            return await self._show_callback(event, text, kb, dialog=True if dialog is None else dialog)
+        return await self._show_message(event, text, kb, fresh=fresh, dialog=bool(dialog))
 
-    async def _show_callback(self, event: Any, text: str, kb: Any) -> int | None:
+    async def _show_callback(self, event: Any, text: str, kb: Any, *, dialog: bool) -> int | None:
         user_id = event.from_user.id
         message = getattr(event, "message", None)
         if message is not None:
@@ -118,7 +118,7 @@ class UI:
                 await event.bot.edit_message_text(
                     text, chat_id=message.chat.id, message_id=message.message_id, reply_markup=kb
                 )
-                self.remember(user_id, message.message_id, dialog=True)
+                self.remember(user_id, message.message_id, dialog=dialog)
                 return message.message_id
             except TelegramBadRequest as exc:
                 if _not_modified(exc):
@@ -128,7 +128,7 @@ class UI:
             except TelegramAPIError as exc:
                 logger.debug("edit_message_text не удался (%s) — присылаю новое сообщение", exc)
         sent = await event.bot.send_message(user_id, text, reply_markup=kb)
-        self.remember(user_id, sent.message_id, dialog=True)
+        self.remember(user_id, sent.message_id, dialog=dialog)
         return sent.message_id
 
     async def _show_message(
