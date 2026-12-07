@@ -134,7 +134,7 @@ async def _admin_text(event_repo: EventLogRepository) -> str:
 async def cmd_admin(message: Message, state: FSMContext, event_repo: EventLogRepository) -> None:
     await _drop_preview(message.bot, message.chat.id, state)
     await state.clear()
-    await ui.show(message, await _admin_text(event_repo), admin_keyboard(), fresh=True)
+    await ui.show(message, await _admin_text(event_repo), admin_keyboard(), fresh=True, dialog=True)
 
 
 @router.callback_query(F.data.in_({"adm:home", "adm:cancel"}))
@@ -168,7 +168,7 @@ async def cmd_logs(message: Message, state: FSMContext, event_repo: EventLogRepo
                    users: UserRepository, settings: Settings) -> None:
     await state.clear()
     text, keyboard = await _logs_view("all", 0, event_repo, users, settings)
-    await ui.show(message, text, keyboard, fresh=True)
+    await ui.show(message, text, keyboard, fresh=True, dialog=True)
 
 
 @router.callback_query(F.data.regexp(r"^adm:lg:[a-z]{3}:\d{1,4}$"))
@@ -257,7 +257,7 @@ async def _show_control(event: Message | CallbackQuery, state: FSMContext, broad
     if problem:
         lines.append(f"\n⚠️ {esc(problem)}")
     await ui.show(event, "\n".join(line for line in lines if line is not None).strip(),
-                  broadcast_preview_keyboard(bc.id, recipients, bool(bc.photo_file_id)))
+                  broadcast_preview_keyboard(bc.id, recipients, bool(bc.photo_file_id)), dialog=True)
 
 
 @router.callback_query(F.data == "adm:bc")
@@ -272,12 +272,12 @@ async def ask_broadcast_content(callback: CallbackQuery, state: FSMContext) -> N
 async def got_broadcast_content(message: Message, state: FSMContext, broadcast: BroadcastService) -> None:
     text, file_id, unique_id = _extract(message)
     if not text and not file_id:
-        await ui.show(message, "⚠️ Пустое сообщение. " + BC_PROMPT, cancel_keyboard())
+        await ui.show(message, "⚠️ Пустое сообщение. " + BC_PROMPT, cancel_keyboard(), dialog=True)
         return
     limit = MAX_CAPTION_LEN if file_id else MAX_TEXT_LEN
     if _plain_len(text) > limit:
         await ui.show(message, f"⚠️ Слишком длинный текст ({_plain_len(text)}). Максимум — {limit} символов"
-                      f"{' для подписи к картинке' if file_id else ''}.\n\n" + BC_PROMPT, cancel_keyboard())
+                      f"{' для подписи к картинке' if file_id else ''}.\n\n" + BC_PROMPT, cancel_keyboard(), dialog=True)
         return
     bc_id = await broadcast.create_draft(message.from_user.id, text, photo_file_id=file_id, photo_unique_id=unique_id)
     bc = await broadcast.get(bc_id)
@@ -286,7 +286,7 @@ async def got_broadcast_content(message: Message, state: FSMContext, broadcast: 
 
 @router.message(StateFilter(AdminBroadcast.text, AdminBroadcast.edit, AdminBroadcast.photo), ~F.text, ~F.photo)
 async def broadcast_unsupported(message: Message) -> None:
-    await ui.show(message, "⚠️ Поддерживается текст и фото. Пришли сообщение ещё раз.", cancel_keyboard())
+    await ui.show(message, "⚠️ Поддерживается текст и фото. Пришли сообщение ещё раз.", cancel_keyboard(), dialog=True)
 
 
 @router.callback_query(F.data.regexp(r"^bc:txt:\d+$"))
@@ -309,12 +309,12 @@ async def got_new_text(message: Message, state: FSMContext, broadcast: Broadcast
     bc = await _owned_draft(broadcast, data.get("bc_id"), message.from_user.id)
     if bc is None or bc.status != "draft":
         await state.clear()
-        await ui.show(message, "Эта рассылка уже недоступна.", back_keyboard())
+        await ui.show(message, "Эта рассылка уже недоступна.", back_keyboard(), dialog=True)
         return
     text, _, _ = _extract(message)
     limit = MAX_CAPTION_LEN if bc.photo_file_id else MAX_TEXT_LEN
     if not text or _plain_len(text) > limit:
-        await ui.show(message, f"⚠️ Текст пустой или длиннее {limit} символов. Пришли ещё раз.", broadcast_input_keyboard(bc.id))
+        await ui.show(message, f"⚠️ Текст пустой или длиннее {limit} символов. Пришли ещё раз.", broadcast_input_keyboard(bc.id), dialog=True)
         return
     updated = await broadcast.edit_draft(bc.id, text=text)
     await _show_control(message, state, broadcast, updated or bc, notice="✅ Текст обновлён.")
@@ -339,11 +339,11 @@ async def got_photo(message: Message, state: FSMContext, broadcast: BroadcastSer
     bc = await _owned_draft(broadcast, data.get("bc_id"), message.from_user.id)
     if bc is None or bc.status != "draft":
         await state.clear()
-        await ui.show(message, "Эта рассылка уже недоступна.", back_keyboard())
+        await ui.show(message, "Эта рассылка уже недоступна.", back_keyboard(), dialog=True)
         return
     if _plain_len(bc.message) > MAX_CAPTION_LEN:
         await ui.show(message, f"⚠️ Текст длиннее {MAX_CAPTION_LEN} символов — подпись к картинке не может быть такой длинной. "
-                      "Сначала сократи текст (✏️ Текст).", broadcast_input_keyboard(bc.id, bool(bc.photo_file_id)))
+                      "Сначала сократи текст (✏️ Текст).", broadcast_input_keyboard(bc.id, bool(bc.photo_file_id)), dialog=True)
         return
     photo = message.photo[-1]
     updated = await broadcast.edit_draft(bc.id, photo_file_id=photo.file_id, photo_unique_id=photo.file_unique_id)
