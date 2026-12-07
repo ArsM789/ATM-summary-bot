@@ -114,4 +114,4 @@ async def got_feedback(message: Message, user: User, state: FSMContext, feedback
 @router.message(StateFilter(FeedbackInput.text), ~F.text)
 async def feedback_not_text(message: Message) -> None:
     await reply(message, "⚠️ Пока я принимаю только текст. Напиши обращение словами.\n\n" + PROMPT,
-                reply_markup=_cancel_keyboard())
+                reply_markup=_cancel_keyboard(), dialog=True)
