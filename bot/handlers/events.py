@@ -295,45 +295,45 @@ async def _goto(event: Message | CallbackQuery, state: FSMContext, user: User, s
 
     if step == "title":
         await state.set_state(EventForm.title)
-        await _say(event, _n(notice, fresh=fresh) + ("✏️ Как теперь назвать событие?" if editing else
+        await _say(event, _n(notice) + ("✏️ Как теперь назвать событие?" if editing else
                            "📅 <b>Новое событие</b>\n\nКак назвать? Например: <i>Урок английского</i>"),
-                   cancel_keyboard())
+                   cancel_keyboard(), fresh=fresh)
     elif step == "repeat":
         await state.set_state(EventForm.repeat)
-        await _say(event, _n(notice, fresh=fresh) + "Как часто повторяется?", repeat_keyboard())
+        await _say(event, _n(notice) + "Как часто повторяется?", repeat_keyboard(), fresh=fresh)
     elif step == "when":
         recurrence = draft.get("recurrence")
         if recurrence == "daily":
             await _advance(event, state, user, fresh=fresh)
         elif recurrence == "weekly":
             await state.set_state(EventForm.weekdays)
-            await _say(event, _n(notice, fresh=fresh) + "В какие дни недели? Можно выбрать несколько.", weekdays_keyboard(draft.get("weekdays_mask", 0)))
+            await _say(event, _n(notice) + "В какие дни недели? Можно выбрать несколько.", weekdays_keyboard(draft.get("weekdays_mask", 0)), fresh=fresh)
         elif recurrence == "monthly":
             await state.set_state(EventForm.month_day)
-            await _say(event, _n(notice, fresh=fresh) + "Какого числа каждого месяца?\nВыбери кнопкой или напиши число (1–31).\n"
+            await _say(event, _n(notice) + "Какого числа каждого месяца?\nВыбери кнопкой или напиши число (1–31).\n"
                               "<i>Если в месяце нет такого числа — событие будет в его последний день.</i>",
-                       month_day_keyboard())
+                       month_day_keyboard(), fresh=fresh)
         else:
             await state.set_state(EventForm.date)
-            await _say(event, _n(notice, fresh=fresh) + "Какого числа? Выбери кнопкой или напиши: <i>15.11</i>, <i>15 ноября</i>, "
-                              "<i>в пятницу</i>.", date_keyboard())
+            await _say(event, _n(notice) + "Какого числа? Выбери кнопкой или напиши: <i>15.11</i>, <i>15 ноября</i>, "
+                              "<i>в пятницу</i>.", date_keyboard(), fresh=fresh)
     elif step == "time":
         await state.set_state(EventForm.time)
-        await _say(event, _n(notice, fresh=fresh) + "Во сколько начало? Напиши время, например <i>16:00</i>.", cancel_keyboard())
+        await _say(event, _n(notice) + "Во сколько начало? Напиши время, например <i>16:00</i>.", cancel_keyboard(), fresh=fresh)
     elif step == "duration":
         await state.set_state(EventForm.duration)
-        await _say(event, _n(notice, fresh=fresh) + "Сколько длится? Выбери или напиши: <i>2 часа</i>, <i>90 минут</i>, <i>1:30</i>.",
-                   duration_keyboard())
+        await _say(event, _n(notice) + "Сколько длится? Выбери или напиши: <i>2 часа</i>, <i>90 минут</i>, <i>1:30</i>.",
+                   duration_keyboard(), fresh=fresh)
     elif step == "remind_custom":
         await state.set_state(EventForm.remind_custom)
-        await _say(event, _n(notice, fresh=fresh) + "За сколько минут напомнить? Напиши число, например <i>45</i> (или <i>1 час</i>).",
-                   cancel_keyboard())
+        await _say(event, _n(notice) + "За сколько минут напомнить? Напиши число, например <i>45</i> (или <i>1 час</i>).",
+                   cancel_keyboard(), fresh=fresh)
     elif step == "remind":
         await state.set_state(EventForm.remind)
-        await _say(event, _n(notice, fresh=fresh) + "За сколько напомнить о начале?", remind_keyboard(draft.get("remind_before_min")))
+        await _say(event, _n(notice) + "За сколько напомнить о начале?", remind_keyboard(draft.get("remind_before_min")), fresh=fresh)
     else:  # preview
         await state.set_state(EventForm.preview)
-        await _say(event, _n(notice, fresh=fresh) + preview_text(draft, _now(user).date(), editing=editing), preview_keyboard())
+        await _say(event, _n(notice) + preview_text(draft, _now(user).date(), editing=editing), preview_keyboard(), fresh=fresh)
 
 
 async def _advance(event: Message | CallbackQuery, state: FSMContext, user: User, *, fresh: bool = False) -> None:
