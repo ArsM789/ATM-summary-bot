@@ -261,7 +261,7 @@ async def handle_natural_reply(
             checkin_id=record.id, event_id=event.id,
             occurrence_key=record.occurrence_key, event_effective_from=event.effective_from,
         )
-        await ui.react(message, "👌")
+        await ui.react(message, "👍")
         await ui.show(
             message,
             f"Хорошо, что именно поменять в «{event.title}»? "
