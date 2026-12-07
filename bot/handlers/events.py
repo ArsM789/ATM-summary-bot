@@ -86,7 +86,7 @@ async def _menu_text(user: User, user_events: UserEventRepository, settings: Set
 
 async def show_events_menu(event: Message | CallbackQuery, user: User, user_events: UserEventRepository,
                            settings: Settings, *, fresh: bool = False) -> None:
-    await reply(event, await _menu_text(user, user_events, settings), reply_markup=events_menu_keyboard(), fresh=fresh)
+    await reply(event, await _menu_text(user, user_events, settings), reply_markup=events_menu_keyboard(), fresh=fresh, dialog=True)
 
 
 @router.message(F.text == BTN_EVENTS)
