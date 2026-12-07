@@ -88,6 +88,7 @@ async def _close_stale(
     await state.clear()
     if callback:
         await callback.answer("Событие уже изменилось. Это уточнение закрыто.", show_alert=True)
+        await ui.strip_keyboard(callback)
     if message:
         await ui.show(message, "Событие уже изменилось. Ничего не менял.", dialog=True)
 
@@ -110,6 +111,7 @@ async def checkin_yes_no(
     if choice == "no":
         await state.clear()
         await _answer_no(user.telegram_id, checkin_id, checkins, callback=callback)
+        await ui.strip_keyboard(callback)
         return
 
     await state.clear()
