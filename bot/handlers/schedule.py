@@ -162,7 +162,7 @@ async def got_time(message: Message, user: User, schedules: ScheduleRepository, 
             changed = await schedules.update_time(user.telegram_id, entry_id, value)
             note = f"✅ Время изменено на <b>{value}</b>." if changed else "Это время уже удалено."
     except DuplicateTimeError:
-        await reply(message, f"⚠️ Время <b>{value}</b> уже есть в списке. Напиши другое (ЧЧ:ММ).", reply_markup=cancel_keyboard(back))
+        await reply(message, f"⚠️ Время <b>{value}</b> уже есть в списке. Напиши другое (ЧЧ:ММ).", reply_markup=cancel_keyboard(back), dialog=True)
         return
     except ScheduleLimitError:
         await state.clear()
