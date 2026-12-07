@@ -48,7 +48,7 @@ async def begin_feedback(event: Message | CallbackQuery, state: FSMContext, *, f
     """Экран ввода обращения (из меню, команды /feedback или inline-хаба)."""
     await state.clear()
     await state.set_state(FeedbackInput.text)
-    await reply(event, PROMPT, reply_markup=_cancel_keyboard(), fresh=fresh, dialog=True)
+    await reply(event, PROMPT, reply_markup=_cancel_keyboard(), fresh=fresh)
 
 
 @router.message(F.text == BTN_FEEDBACK)
