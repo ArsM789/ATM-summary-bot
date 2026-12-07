@@ -184,14 +184,14 @@ class ScreenTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_reaction_is_set_without_affecting_message_flow(self):
         event = msg(self.bot, mid=77)
-        self.assertTrue(await self.ui.react(event, "👌"))
+        self.assertTrue(await self.ui.react(event, "👍"))
         call = self.bot.calls[0]
         self.assertEqual(call[:3], ("react", 1, 77))
-        self.assertEqual(call[3][0].emoji, "👌")
+        self.assertEqual(call[3][0].emoji, "👍")
 
     async def test_reaction_api_failure_is_non_fatal(self):
         self.bot.fail["react"] = bad("Bad Request: reaction not allowed")
-        self.assertFalse(await self.ui.react(msg(self.bot), "👌"))
+        self.assertFalse(await self.ui.react(msg(self.bot), "👍"))
 
     async def test_long_text_is_clipped(self):
         await self.ui.show(cb(self.bot), "я" * 6000, None)
