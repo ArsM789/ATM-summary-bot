@@ -152,7 +152,7 @@ async def got_time(message: Message, user: User, schedules: ScheduleRepository, 
     value = parse_hhmm(message.text or "")
     if value is None:
         await reply(message, "⚠️ Не похоже на время. Нужен формат <b>ЧЧ:ММ</b>, например <code>07:30</code> или <code>21:05</code>.",
-                    reply_markup=cancel_keyboard(back))
+                    reply_markup=cancel_keyboard(back), dialog=True)
         return
     try:
         if entry_id is None:
