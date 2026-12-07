@@ -74,7 +74,7 @@ async def natural_text(message: Message, user: User, state: FSMContext, settings
             Intent.WEATHER_AND_CLOTHING: "both",
         }[intent]
         result = await summaries.build_weather(user, mode)
-        await reply(message, result.text, reply_markup=hub_keyboard(), fresh=True)
+        await reply(message, result.text, reply_markup=hub_keyboard(), fresh=True, dialog=True)
     elif intent is Intent.LESSONS:
         await show_overview(message, user, weekly, fresh=True)
     elif intent is Intent.EVENTS:
@@ -84,7 +84,7 @@ async def natural_text(message: Message, user: User, state: FSMContext, settings
     elif intent is Intent.FEEDBACK:
         await begin_feedback(message, state, fresh=True)
     elif intent is Intent.HELP:
-        await reply(message, TOUR_PAGES[0], reply_markup=tour_keyboard(0), fresh=True)
+        await reply(message, TOUR_PAGES[0], reply_markup=tour_keyboard(0), fresh=True, dialog=True)
     elif intent in (Intent.HOME, Intent.CANCEL):
         await reply(message, hub_text(user), reply_markup=hub_keyboard(), fresh=True)
     elif intent is Intent.NEW_YEAR:
