@@ -32,7 +32,7 @@ async def show_summary(event: Message | CallbackQuery, user: User, summaries: Su
         if isinstance(event, CallbackQuery):
             await event.answer("Уже готовлю…")
         else:
-            await ui.delete(event.bot, event.chat.id, event.message_id)   # лишнее нажатие меню убираем из чата
+            await event.answer("Уже готовлю…")  # входящее сообщение остаётся в истории
         return
     try:
         if isinstance(event, CallbackQuery):
