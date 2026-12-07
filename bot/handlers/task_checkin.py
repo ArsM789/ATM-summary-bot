@@ -192,7 +192,7 @@ async def apply_one_change(
         await ui.show(message,
             "Не смог однозначно применить перенос. Ничего не менял. "
             "Укажи дату и время строго так: 08.12.2026 17:30."
-        , dialog=True)
+            dialog=True)
         await checkins.mark_answered(user.telegram_id, checkin_id, "unclear")
         await state.clear()
         return
