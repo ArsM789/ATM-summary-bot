@@ -15,7 +15,7 @@ async def reply(
     *,
     reply_markup: Any = None,
     fresh: bool = False,
-    dialog: bool = False,
+    dialog: bool | None = None,
 ) -> None:
     """Обычный ответ добавляется в чат; dialog=True включает обновление одного FSM-экрана."""
     await ui.show(event, text, reply_markup, fresh=fresh, dialog=dialog)
