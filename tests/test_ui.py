@@ -133,10 +133,16 @@ class ScreenTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.bot.kinds(), ["delete", "edit", "send"])
         self.assertEqual(self.ui.anchor_of(1), mid)
 
-    async def test_fresh_ordinary_reply_does_not_retire_previous_message(self):
-        self.ui.remember(1, 60)
+    async def test_fresh_ordinary_reply_does_not_retire_previous_ordinary_message(self):
+        self.ui.remember(1, 60, dialog=False)
         mid = await self.ui.show(msg(self.bot, mid=77), "Новая сводка", fresh=True)
         self.assertEqual(self.bot.kinds(), ["send"])
+        self.assertEqual(self.ui.anchor_of(1), mid)
+
+    async def test_fresh_ordinary_reply_closes_only_previous_dialog_screen(self):
+        self.ui.remember(1, 60, dialog=True)
+        mid = await self.ui.show(msg(self.bot, mid=77), "Новая сводка", fresh=True)
+        self.assertEqual(self.bot.kinds(), ["delete", "send"])
         self.assertEqual(self.ui.anchor_of(1), mid)
 
     async def test_new_dialog_does_not_delete_previous_ordinary_reply(self):
