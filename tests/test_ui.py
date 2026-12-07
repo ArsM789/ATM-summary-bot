@@ -85,6 +85,13 @@ class ScreenTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.bot.kinds(), ["edit"])
         self.assertEqual(self.ui.anchor_of(1), 60)
 
+    async def test_unchanged_summary_callback_keeps_append_mode(self):
+        self.bot.fail["edit"] = bad("Bad Request: message is not modified")
+        await self.ui.show(cb(self.bot, mid=60), "Сводка", "KB", dialog=False)
+        await self.ui.show(msg(self.bot, mid=77), "Следующий обычный ответ", fresh=True)
+        self.assertEqual(self.bot.kinds(), ["edit", "send"])
+        self.assertEqual(self.bot.calls[-1][0], "send")
+
     async def test_button_on_deleted_message_falls_back_to_new_message(self):
         self.bot.fail["edit"] = bad("Bad Request: message to edit not found")
         mid = await self.ui.show(cb(self.bot, mid=60), "Экран", "KB")
