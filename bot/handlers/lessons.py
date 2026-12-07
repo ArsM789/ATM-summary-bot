@@ -260,7 +260,7 @@ async def _handle_day(message: Message, user: User, weekly: WeeklyScheduleReposi
         await reply(message,
             f"Так не получится: {esc(total_error)}. Пришли список заново, покороче.",
             reply_markup=input_keyboard(bool(data.get("wizard"))),
-        , dialog=True)
+         dialog=True)
         return
 
     await state.update_data(pending=_items_to_data(accepted))
@@ -289,7 +289,7 @@ async def _handle_week(message: Message, state: FSMContext) -> None:
             "Не всё получилось разобрать:\n" + "\n".join(problems) +
             "\n\nНичего не сохранено. Исправь и пришли сообщение с неделей ещё раз целиком.",
             reply_markup=input_keyboard(False),
-        , dialog=True)
+         dialog=True)
         return
     days = {d: r.items for d, r in result.days.items() if r.items}
     if not days:
@@ -331,7 +331,7 @@ async def _handle_remove(message: Message, user: User, weekly: WeeklyScheduleRep
     await reply(message,
         f"Уберу из <b>{_day_name(weekday).lower()}</b>:\n<blockquote>{removed}</blockquote>\n{tail}",
         reply_markup=confirm_keyboard("Убрать"),
-    , dialog=True)
+     dialog=True)
 
 
 # ----------------------------------------------------------------- кнопки диалога
