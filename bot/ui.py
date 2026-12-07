@@ -29,17 +29,20 @@ def _not_modified(exc: Exception) -> bool:
 class UI:
     def __init__(self) -> None:
         self._anchors: dict[int, int] = {}  # user_id -> id последнего управляемого сообщения бота
+        self._anchor_dialog: dict[int, bool] = {}  # true, если якорь относится к FSM/inline-экрану
 
     # ----------------------------- якоря -----------------------------
 
     def anchor_of(self, user_id: int) -> int | None:
         return self._anchors.get(user_id)
 
-    def remember(self, user_id: int, message_id: int) -> None:
+    def remember(self, user_id: int, message_id: int, *, dialog: bool = True) -> None:
         self._anchors[user_id] = message_id
+        self._anchor_dialog[user_id] = dialog
 
     def forget(self, user_id: int) -> None:
         self._anchors.pop(user_id, None)
+        self._anchor_dialog.pop(user_id, None)
 
     # ----------------------------- безопасные операции -----------------------------
 
@@ -115,7 +118,7 @@ class UI:
                 await event.bot.edit_message_text(
                     text, chat_id=message.chat.id, message_id=message.message_id, reply_markup=kb
                 )
-                self.remember(user_id, message.message_id)
+                self.remember(user_id, message.message_id, dialog=True)
                 return message.message_id
             except TelegramBadRequest as exc:
                 if _not_modified(exc):
@@ -125,7 +128,7 @@ class UI:
             except TelegramAPIError as exc:
                 logger.debug("edit_message_text не удался (%s) — присылаю новое сообщение", exc)
         sent = await event.bot.send_message(user_id, text, reply_markup=kb)
-        self.remember(user_id, sent.message_id)
+        self.remember(user_id, sent.message_id, dialog=True)
         return sent.message_id
 
     async def _show_message(
@@ -135,8 +138,10 @@ class UI:
 
         if dialog and fresh:
             # Новый сценарий: предыдущий экран больше не относится к новому диалогу.
-            old_anchor = self._anchors.pop(user_id, None)
-            await self.retire(bot, chat_id, old_anchor)
+            old_anchor = self._anchors.get(user_id) if self._anchor_dialog.get(user_id, False) else None
+            if old_anchor is not None:
+                self.forget(user_id)
+                await self.retire(bot, chat_id, old_anchor)
 
         if dialog and not fresh:
             # Удаляем только уточнение внутри уже идущего диалога, но не бытовые сообщения
@@ -146,9 +151,11 @@ class UI:
             if anchor:
                 try:
                     await bot.edit_message_text(text, chat_id=chat_id, message_id=anchor, reply_markup=kb)
+                    self.remember(user_id, anchor, dialog=True)
                     return anchor
                 except TelegramBadRequest as exc:
                     if _not_modified(exc):
+                        self.remember(user_id, anchor, dialog=True)
                         return anchor
                     logger.debug("Якорь %s не отредактировать (%s) — присылаю новое сообщение", anchor, exc)
                 except TelegramAPIError as exc:
@@ -156,7 +163,7 @@ class UI:
 
         # Обычный ответ или резервный экран диалога: всегда новое сообщение.
         sent = await bot.send_message(chat_id, text, reply_markup=kb)
-        self.remember(user_id, sent.message_id)
+        self.remember(user_id, sent.message_id, dialog=dialog)
         return sent.message_id
 
     # ----------------------------- устаревшие кнопки -----------------------------
