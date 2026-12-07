@@ -40,7 +40,7 @@ async def show_summary(event: Message | CallbackQuery, user: User, summaries: Su
         else:
             await event.bot.send_chat_action(event.chat.id, ChatAction.TYPING)
         result = await summaries.build(user)
-        await ui.show(event, result.text, summary_keyboard(), fresh=fresh)
+        await ui.show(event, result.text, summary_keyboard(), fresh=fresh, dialog=False)
     finally:
         guard.release(user.telegram_id, ACTION)
 
