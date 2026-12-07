@@ -128,7 +128,7 @@ class SummaryGenerator:
         blocks.append(lessons_block)
         if ctx.next_event is not None and not focus.is_tomorrow:
             blocks.append(self._event_block(ctx.next_event))
-        blocks.append(f"<i>{self._closing(uid, focus, mode, total, None if name_used else name)}</i>")
+        # blocks.append(f"<i>{self._closing(uid, focus, mode, total, None if name_used else name)}</i>")
 
         if is_new_year_season(ctx.now.date()):
             countdown = get_new_year_countdown(ctx.now.date())
