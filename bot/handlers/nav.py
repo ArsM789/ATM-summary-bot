@@ -40,7 +40,7 @@ async def cancel_scenario(message: Message, user: User, state: FSMContext) -> No
     had_state = await state.get_state() is not None
     await state.clear()
     notice = "Отменено." if had_state else "Отменять нечего."
-    await reply(message, f"{notice}\n\n" + hub_text(user), reply_markup=hub_keyboard(), fresh=True)
+    await reply(message, f"{notice}\n\n" + hub_text(user), reply_markup=hub_keyboard(), fresh=True, dialog=True)
 
 
 # ----------------------------------------------------------------- главное меню (inline)
