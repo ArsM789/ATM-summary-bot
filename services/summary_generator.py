@@ -113,7 +113,7 @@ class SummaryGenerator:
         if focus.is_tomorrow:
             date_line = f"Завтра: {weekday_name(day)}, {format_date(day)}"
         blocks: list[str] = [
-            f"<b>{greeting}</b>", f"{self._emo('calendar')} {date_line} · {esc(ctx.user.city)}"
+            f"<b>{greeting}</b>", f"{self._emo('calendar')} {date_line}"
         ]
 
 
@@ -128,14 +128,13 @@ class SummaryGenerator:
         blocks.append(lessons_block)
         if ctx.next_event is not None and not focus.is_tomorrow:
             blocks.append(self._event_block(ctx.next_event))
-        blocks.append(f"<i>{self._closing(uid, focus, mode, total, None if name_used else name)}</i>")
+        # blocks.append(f"<i>{self._closing(uid, focus, mode, total, None if name_used else name)}</i>")
 
         if is_new_year_season(ctx.now.date()):
             countdown = get_new_year_countdown(ctx.now.date())
 
             blocks.append(
                 f"{self._emo('christmas_tree')} <b>До нового года </b>{format_countdown(countdown)}\n"
-                f"{self._emo('sparkles')} Новый год всё ближе!"
             )
 
         return "\n\n".join(blocks)
@@ -356,6 +355,9 @@ class SummaryGenerator:
         weekday_index = focus.focus_date.weekday()
         weekday = weekday_name(focus.focus_date)
 
+        if when == "завтра":
+            when == "В"
+
         if weekday_index >= 5:
             text = self._pick(uid, "weekend", [
                 f"{self._emo('party')} {when} выходной — уроков нет.",
@@ -381,7 +383,7 @@ class SummaryGenerator:
         return f"{self._emo('books')} {head}\n{format_day_quote(items)}", "school", total
 
     # ----------------------------- концовка -----------------------------
-
+    # Здесь надо будет реализовать систему новостей и интересных фактов
     def _closing(self, uid: int, focus: Focus, mode: str, total: int, name: str | None) -> str:
         part = focus.part
         if part is DayPart.MORNING:

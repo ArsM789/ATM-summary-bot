@@ -33,7 +33,7 @@ class EventLog:
         self, category: str, message: str, *, level: str = "info", user_id: int | None = None,
         throttle_key: str | None = None, throttle_seconds: int | None = None,
     ) -> None:
-        """Записывает событие. Никогда не бросает исключений."""
+
         try:
             now = self._clock()
             if throttle_key is not None:
