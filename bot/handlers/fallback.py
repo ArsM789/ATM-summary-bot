@@ -23,7 +23,7 @@ from bot.ui import ui
 from config import Settings
 from database.models import User
 from database.repositories import ScheduleRepository, UserEventRepository, WeeklyScheduleRepository
-from services.intents import Intent, detect_intent
+from services.intents import Intent, detect_intent, normalize
 from services.summary_service import SummaryService
 from utils.helpers import InFlightGuard
 from services.seasonal import (
@@ -34,6 +34,20 @@ from services.seasonal import (
 from services.time_service import now_in
 
 router = Router(name="fallback")
+
+
+def _reaction_for_message(text: str, intent: Intent | None) -> str | None:
+    """Небольшие реакции только на понятные социальные сигналы и распознанные запросы."""
+    value = normalize(text)
+    if any(word in value for word in ("спасибо", "благодарю", "выручил")):
+        return "❤️"
+    if value in {"привет", "здравствуй", "здравствуйте", "доброе утро", "добрый день", "добрый вечер"}:
+        return "👋"
+    if value in {"да", "ага", "ок", "окей", "хорошо", "понял", "понятно"}:
+        return "👍"
+    if intent is not None:
+        return "👌"
+    return None
 
 
 @router.callback_query()
@@ -48,6 +62,9 @@ async def natural_text(message: Message, user: User, state: FSMContext, settings
                        summaries: SummaryService, guard: InFlightGuard, weekly: WeeklyScheduleRepository,
                        schedules: ScheduleRepository, user_events: UserEventRepository) -> None:
     intent = detect_intent(message.text or "")
+    reaction = _reaction_for_message(message.text or "", intent)
+    if reaction:
+        await ui.react(message, reaction)
     if intent is Intent.SUMMARY:
         await show_summary(message, user, summaries, guard, fresh=True)
     elif intent in (Intent.WEATHER, Intent.CLOTHING, Intent.WEATHER_AND_CLOTHING):
