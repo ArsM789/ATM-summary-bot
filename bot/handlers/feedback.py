@@ -48,7 +48,7 @@ async def begin_feedback(event: Message | CallbackQuery, state: FSMContext, *, f
     """Экран ввода обращения (из меню, команды /feedback или inline-хаба)."""
     await state.clear()
     await state.set_state(FeedbackInput.text)
-    await reply(event, PROMPT, reply_markup=_cancel_keyboard(), fresh=fresh)
+    await reply(event, PROMPT, reply_markup=_cancel_keyboard(), fresh=fresh, dialog=True)
 
 
 @router.message(F.text == BTN_FEEDBACK)
@@ -69,7 +69,7 @@ async def got_feedback(message: Message, user: User, state: FSMContext, feedback
                        settings: Settings, bot: Bot, events: EventLog) -> None:
     text = (message.text or "").strip()
     if not text:
-        await reply(message, "⚠️ Сообщение пустое — напиши хотя бы пару слов.\n\n" + PROMPT, reply_markup=_cancel_keyboard())
+        await reply(message, "⚠️ Сообщение пустое — напиши хотя бы пару слов.\n\n" + PROMPT, reply_markup=_cancel_keyboard(), dialog=True)
         return
     if len(text) > MAX_FEEDBACK_LEN:
         await reply(message, f"⚠️ Слишком длинно ({len(text)} символов). Уложись, пожалуйста, в {MAX_FEEDBACK_LEN}.\n\n" + PROMPT,
