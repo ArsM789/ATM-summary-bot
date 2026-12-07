@@ -1,20 +1,16 @@
-"""Единый принцип интерфейса: у пользователя один «живой» экран.
+"""Управление сообщениями интерфейса Telegram.
 
-- нажатие inline-кнопки -> редактируем то же сообщение (а не присылаем новое);
-- ввод текста в сценарии -> удаляем сообщение пользователя и обновляем экран-«якорь» (ошибки — тоже в экране);
-- вход из reply-меню / команды (fresh=True) -> прошлый экран убираем (устаревшие кнопки не остаются), новый
-  присылаем внизу чата;
-- если редактировать нельзя (сообщение удалено/старое) — аккуратно присылаем новое и запоминаем его.
-
-Модуль намеренно не импортирует aiogram.types: тип события определяется по атрибутам, поэтому логика
-проверяется тестами с простыми фейками. Якоря хранятся в памяти процесса: после перезапуска бот просто
-пришлёт новый экран."""
+Обычные ответы добавляются в историю чата. Диалоговые шаги (FSM) обновляют один экран:
+ввод пользователя удаляется, а сообщение бота редактируется. Inline-кнопки всегда редактируют
+сообщение, на котором нажали. Якоря хранятся в памяти процесса.
+"""
 from __future__ import annotations
 
 import logging
 from typing import Any
 
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.types import ReactionTypeEmoji
 
 from utils.formatting import clip
 
@@ -32,7 +28,7 @@ def _not_modified(exc: Exception) -> bool:
 
 class UI:
     def __init__(self) -> None:
-        self._anchors: dict[int, int] = {}   # user_id -> id живого экрана
+        self._anchors: dict[int, int] = {}  # user_id -> id последнего управляемого сообщения бота
 
     # ----------------------------- якоря -----------------------------
 
@@ -49,7 +45,7 @@ class UI:
 
     @staticmethod
     async def delete(bot: Any, chat_id: int, message_id: int | None) -> bool:
-        """Удаляет сообщение, если получится (бот может удалять свои и входящие сообщения личного чата)."""
+        """Удаляет сообщение, если Telegram разрешает это."""
         if not message_id:
             return False
         try:
@@ -60,7 +56,7 @@ class UI:
             return False
 
     async def retire(self, bot: Any, chat_id: int, message_id: int | None) -> None:
-        """Убирает устаревший экран: удаляет; если нельзя — хотя бы снимает кнопки, чтобы не нажимались."""
+        """Убирает старый диалоговый экран; если удалить нельзя, снимает inline-кнопки."""
         if not message_id:
             return
         if await self.delete(bot, chat_id, message_id):
@@ -70,14 +66,46 @@ class UI:
         except TelegramAPIError:
             pass
 
-    # ----------------------------- показ экрана -----------------------------
+    async def react(self, event: Any, emoji: str) -> bool:
+        """Ставит одну реакцию на сообщение пользователя. Ошибка реакции не ломает основной ответ."""
+        if _is_callback(event) or not getattr(event, "message_id", None):
+            return False
+        setter = getattr(event.bot, "set_message_reaction", None)
+        if setter is None:
+            return False
+        try:
+            await setter(
+                chat_id=event.chat.id,
+                message_id=event.message_id,
+                reaction=[ReactionTypeEmoji(emoji=emoji)],
+            )
+            return True
+        except TelegramAPIError as exc:
+            logger.debug("Не удалось поставить реакцию на сообщение %s: %s", event.message_id, exc)
+            return False
 
-    async def show(self, event: Any, text: str, kb: Any = None, *, fresh: bool = False) -> int | None:
-        """Показывает экран. Возвращает id сообщения-экрана."""
+    # ----------------------------- показ сообщения -----------------------------
+
+    async def show(
+        self,
+        event: Any,
+        text: str,
+        kb: Any = None,
+        *,
+        fresh: bool = False,
+        dialog: bool = False,
+    ) -> int | None:
+        """Показывает ответ.
+
+        dialog=False (по умолчанию): отправляет новое сообщение, сохраняя историю чата.
+        dialog=True: обновляет экран диалога и удаляет ответ пользователя.
+        fresh=True имеет смысл только для нового диалога: старый экран убирается, а сообщение,
+        которым пользователь начал диалог, остаётся в истории.
+        """
         text = clip(text)
         if _is_callback(event):
             return await self._show_callback(event, text, kb)
-        return await self._show_message(event, text, kb, fresh)
+        return await self._show_message(event, text, kb, fresh=fresh, dialog=dialog)
 
     async def _show_callback(self, event: Any, text: str, kb: Any) -> int | None:
         user_id = event.from_user.id
@@ -85,7 +113,8 @@ class UI:
         if message is not None:
             try:
                 await event.bot.edit_message_text(
-                    text, chat_id=message.chat.id, message_id=message.message_id, reply_markup=kb)
+                    text, chat_id=message.chat.id, message_id=message.message_id, reply_markup=kb
+                )
                 self.remember(user_id, message.message_id)
                 return message.message_id
             except TelegramBadRequest as exc:
@@ -99,13 +128,20 @@ class UI:
         self.remember(user_id, sent.message_id)
         return sent.message_id
 
-    async def _show_message(self, event: Any, text: str, kb: Any, fresh: bool) -> int | None:
+    async def _show_message(
+        self, event: Any, text: str, kb: Any, *, fresh: bool, dialog: bool
+    ) -> int | None:
         user_id, chat_id, bot = event.from_user.id, event.chat.id, event.bot
-        await self.delete(bot, chat_id, getattr(event, "message_id", None))   # входящее сообщение пользователя больше не нужно
 
-        if fresh:
-            await self.retire(bot, chat_id, self._anchors.pop(user_id, None))
-        else:
+        if dialog and fresh:
+            # Новый сценарий: предыдущий экран больше не относится к новому диалогу.
+            self.forget(user_id)
+            await self.retire(bot, chat_id, self.anchor_of(user_id))
+
+        if dialog and not fresh:
+            # Удаляем только уточнение внутри уже идущего диалога, но не бытовые сообщения
+            # и не исходную фразу, которой пользователь начал новый сценарий.
+            await self.delete(bot, chat_id, getattr(event, "message_id", None))
             anchor = self._anchors.get(user_id)
             if anchor:
                 try:
@@ -117,6 +153,8 @@ class UI:
                     logger.debug("Якорь %s не отредактировать (%s) — присылаю новое сообщение", anchor, exc)
                 except TelegramAPIError as exc:
                     logger.debug("Якорь %s не отредактировать (%s) — присылаю новое сообщение", anchor, exc)
+
+        # Обычный ответ или резервный экран диалога: всегда новое сообщение.
         sent = await bot.send_message(chat_id, text, reply_markup=kb)
         self.remember(user_id, sent.message_id)
         return sent.message_id
@@ -130,9 +168,10 @@ class UI:
             return
         try:
             await event.bot.edit_message_reply_markup(
-                chat_id=message.chat.id, message_id=message.message_id, reply_markup=None)
+                chat_id=message.chat.id, message_id=message.message_id, reply_markup=None
+            )
         except TelegramAPIError:
             pass
 
 
-ui = UI()  # общий «менеджер экранов» процесса: якоря живут в памяти (после перезапуска бот пришлёт новый экран)
+ui = UI()  # общий менеджер экранов процесса
