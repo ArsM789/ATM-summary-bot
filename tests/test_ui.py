@@ -207,7 +207,7 @@ class ScreenTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.ui.react(msg(self.bot), "👍"))
 
     async def test_long_text_is_clipped(self):
-        await self.ui.show(cb(self.bot), "я" * 6000, None)
+        await self.ui.show(cb(self.bot), "я" * 6000, None, dialog=True)
         self.assertLessEqual(len(self.bot.calls[0][3]), 4096)
 
     async def test_strip_keyboard(self):
