@@ -97,6 +97,8 @@ class UI:
         *,
         fresh: bool = False,
         dialog: bool | None = None,
+        append_callback: bool = False,
+        append_callback_if_ordinary: bool = False,
     ) -> int | None:
         """Показывает ответ.
 
@@ -107,13 +109,27 @@ class UI:
         """
         text = clip(text)
         if _is_callback(event):
-            return await self._show_callback(event, text, kb, dialog=True if dialog is None else dialog)
+            return await self._show_callback(
+                event, text, kb,
+                dialog=True if dialog is None else dialog,
+                append=append_callback,
+                append_if_ordinary=append_callback_if_ordinary,
+            )
         return await self._show_message(event, text, kb, fresh=fresh, dialog=bool(dialog))
 
-    async def _show_callback(self, event: Any, text: str, kb: Any, *, dialog: bool) -> int | None:
+    async def _show_callback(
+        self, event: Any, text: str, kb: Any, *, dialog: bool,
+        append: bool = False, append_if_ordinary: bool = False,
+    ) -> int | None:
         user_id = event.from_user.id
         message = getattr(event, "message", None)
-        if message is not None:
+        source_is_active_dialog = (
+            message is not None
+            and self._anchors.get(user_id) == message.message_id
+            and self._anchor_dialog.get(user_id, False)
+        )
+        should_append = append or (append_if_ordinary and not source_is_active_dialog)
+        if message is not None and not should_append:
             try:
                 await event.bot.edit_message_text(
                     text, chat_id=message.chat.id, message_id=message.message_id, reply_markup=kb
