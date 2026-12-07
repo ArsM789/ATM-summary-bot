@@ -33,14 +33,14 @@ async def _name_screen(event: Message | CallbackQuery, user_name: str, edit: boo
     rows = [[button(f"Оставить «{user_name[:30]}»", "onb:keep")]]
     if edit:
         rows.append([button("❌ Отмена", "st:home")])
-    await reply(event, _with_error(ASK_NAME_EDIT if edit else ASK_NAME, error), reply_markup=markup(*rows), fresh=fresh)
+    await reply(event, _with_error(ASK_NAME_EDIT if edit else ASK_NAME, error), reply_markup=markup(*rows), fresh=fresh, dialog=True)
 
 
 async def _variants_screen(event: Message | CallbackQuery, main_name: str, edit: bool, *, error: str | None = None) -> None:
     rows = [[button(f"Только «{main_name}»", "onb:only")]]
     if edit:
         rows.append([button("❌ Отмена", "st:home")])
-    await reply(event, _with_error(ASK_VARIANTS, error), reply_markup=markup(*rows))
+    await reply(event, _with_error(ASK_VARIANTS, error), reply_markup=markup(*rows), dialog=True)
 
 
 async def begin_onboarding(event: Message | CallbackQuery, user: User, state: FSMContext, *, edit: bool = False) -> None:
@@ -68,12 +68,13 @@ async def _finish(event: Message | CallbackQuery, state: FSMContext, users: User
         await reply(
             event, f"✅ Готово, {esc(main_name)}! {addressing}",
             reply_markup=markup([button("‹ К настройкам", "st:home"), button("🏠 В меню", "nav:home")]),
+            dialog=True,
         )
         return
     # Новый пользователь: после знакомства — тур по возможностям (в этом же сообщении), в конце — предупреждение
     # о том, что Deylo в разработке, и главное меню.
     intro = f"Приятно познакомиться, <b>{esc(main_name)}</b>! 👋\n{addressing}\n\n"
-    await reply(event, intro + TOUR_PAGES[0], reply_markup=tour_keyboard(0))
+    await reply(event, intro + TOUR_PAGES[0], reply_markup=tour_keyboard(0), dialog=True)
 
 
 # Любое сообщение от пользователя без подтверждённого имени (в т.ч. /start) -> знакомство.
