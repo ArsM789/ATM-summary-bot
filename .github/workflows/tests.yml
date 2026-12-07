@@ -1,4 +1,5 @@
 name: Tests
+# UI append/dialog behavior is covered by tests/test_ui.py
 
 on:
   push:
