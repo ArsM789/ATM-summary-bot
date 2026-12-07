@@ -42,7 +42,7 @@ def _reaction_for_message(text: str, intent: Intent | None) -> str | None:
     if any(word in value for word in ("спасибо", "благодарю", "выручил")):
         return "❤️"
     if value in {"привет", "здравствуй", "здравствуйте", "доброе утро", "добрый день", "добрый вечер"}:
-        return "👋"
+        return "👍"
     if value in {"да", "ага", "ок", "окей", "хорошо", "понял", "понятно"}:
         return "👍"
     if intent is not None:
