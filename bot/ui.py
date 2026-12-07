@@ -103,7 +103,7 @@ class UI:
         """Показывает ответ.
 
         Для Message dialog=False (по умолчанию) добавляет новое сообщение; dialog=True обновляет FSM-экран.
-        Для CallbackQuery по умолчанию редактирует интерактивный экран; dialog=False сохраняет его как обычный ответ.
+        Для CallbackQuery редактирует активный диалоговый экран; с обычного сообщения открывает новый экран, сохраняя исходный текст.
         fresh=True начинает новый верхнеуровневый ответ: закрывает только предыдущий диалоговый экран,
         но не удаляет обычные ответы и не удаляет сообщение, которым пользователь начал действие.
         """
@@ -145,7 +145,7 @@ class UI:
                 return message.message_id
             except TelegramBadRequest as exc:
                 if _not_modified(exc):
-                    self.remember(user_id, message.message_id, dialog=dialog)
+                    self.remember(user_id, message.message_id, dialog=True if dialog is None else dialog)
                     return message.message_id
                 logger.debug("edit_message_text не удался (%s) — присылаю новое сообщение", exc)
             except TelegramAPIError as exc:
