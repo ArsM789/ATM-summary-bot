@@ -48,7 +48,7 @@ async def show_times(event: Message | CallbackQuery, user: User, schedules: Sche
     text, entries = await _list_text(user, schedules)
     if notice:
         text = f"{notice}\n\n{text}"
-    await reply(event, text, reply_markup=times_keyboard(entries), fresh=fresh)
+    await reply(event, text, reply_markup=times_keyboard(entries), fresh=fresh, dialog=True)
 
 
 @router.message(Command("schedule"))
