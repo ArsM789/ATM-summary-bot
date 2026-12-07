@@ -60,7 +60,7 @@ async def show_settings(event: Message | CallbackQuery, user: User, schedules: S
     text = await _settings_text(user, schedules)
     if notice:
         text = f"{notice}\n\n{text}"
-    await reply(event, text, reply_markup=settings_keyboard(user.notifications_enabled), fresh=fresh)
+    await reply(event, text, reply_markup=settings_keyboard(user.notifications_enabled), fresh=fresh, dialog=True)
 
 
 @router.message(F.text == BTN_SETTINGS)
