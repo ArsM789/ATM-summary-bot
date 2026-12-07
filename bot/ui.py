@@ -111,14 +111,14 @@ class UI:
         if _is_callback(event):
             return await self._show_callback(
                 event, text, kb,
-                dialog=True if dialog is None else dialog,
+                dialog=dialog,
                 append=append_callback,
                 append_if_ordinary=append_callback_if_ordinary,
             )
         return await self._show_message(event, text, kb, fresh=fresh, dialog=bool(dialog))
 
     async def _show_callback(
-        self, event: Any, text: str, kb: Any, *, dialog: bool,
+        self, event: Any, text: str, kb: Any, *, dialog: bool | None,
         append: bool = False, append_if_ordinary: bool = False,
     ) -> int | None:
         user_id = event.from_user.id
@@ -128,13 +128,20 @@ class UI:
             and self._anchors.get(user_id) == message.message_id
             and self._anchor_dialog.get(user_id, False)
         )
-        should_append = append or (append_if_ordinary and not source_is_active_dialog)
+        should_append = (
+            append
+            or (append_if_ordinary and not source_is_active_dialog)
+            or (dialog is None and not source_is_active_dialog)
+        )
+        if should_append and message is not None:
+            # При переходе с обычного сообщения сохраняем его текст, но отключаем старые кнопки.
+            await self.strip_keyboard(event)
         if message is not None and not should_append:
             try:
                 await event.bot.edit_message_text(
                     text, chat_id=message.chat.id, message_id=message.message_id, reply_markup=kb
                 )
-                self.remember(user_id, message.message_id, dialog=dialog)
+                self.remember(user_id, message.message_id, dialog=True if dialog is None else dialog)
                 return message.message_id
             except TelegramBadRequest as exc:
                 if _not_modified(exc):
@@ -144,7 +151,7 @@ class UI:
             except TelegramAPIError as exc:
                 logger.debug("edit_message_text не удался (%s) — присылаю новое сообщение", exc)
         sent = await event.bot.send_message(user_id, text, reply_markup=kb)
-        self.remember(user_id, sent.message_id, dialog=dialog)
+        self.remember(user_id, sent.message_id, dialog=True if dialog is None else dialog)
         return sent.message_id
 
     async def _show_message(
