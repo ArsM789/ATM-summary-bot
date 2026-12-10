@@ -97,7 +97,7 @@ class TaskCheckinDispatcher:
             self._bot, user_id, format_checkin_question(current), reply_markup=keyboard
         )
         if result.status is SendStatus.SENT:
-            if await self._checkins.mark_sent(claim.id, now_ts):
+            if await self._checkins.mark_sent(claim.id, now_ts, result.message_id):
                 return "sent"
             # Не отправляем повторно автоматически: Telegram не поддерживает idempotency key
             # для sendMessage, поэтому повтор мог бы создать дубликат после неопределённого сбоя.
