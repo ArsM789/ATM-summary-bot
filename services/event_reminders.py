@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import random
 import time
 from collections import Counter
@@ -129,7 +130,7 @@ class EventReminderDispatcher:
         text = reminder_text(
             address,
             event.title,
-            event.remind_before_min,
+            max(1, math.ceil((current.start.timestamp() - now_ts) / 60)),
             current.start,
             end,
             now_utc.astimezone(current.start.tzinfo).date(),
