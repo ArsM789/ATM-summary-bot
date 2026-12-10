@@ -99,7 +99,8 @@ async def _close_stale(
     await state.clear()
     if callback:
         await callback.answer("Событие уже изменилось. Это уточнение закрыто.", show_alert=True)
-        await ui.strip_keyboard(callback)
+        if callback.message:
+            await ui.retire(callback.bot, callback.message.chat.id, callback.message.message_id)
     if message:
         await ui.show(message, "Событие уже изменилось. Ничего не менял.", dialog=True)
 
