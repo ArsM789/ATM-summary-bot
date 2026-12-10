@@ -214,4 +214,4 @@ def reminder_text(
     lead = format_amount(minutes_before)
     lead_text = f"Через {lead}"
     when = f"сегодня в {start:%H:%M}" if start.date() == today_local else f"завтра в {start:%H:%M}" if (start.date() - today_local).days == 1 else f"{format_date(start.date())} в {start:%H:%M}"
-    return f"Напоминание{address}: через {lead} у тебя <b>{title_html}</b> {event_emoji(title)}. Начало — {when}. 🕓 {duration}"
+    return f"Напоминание{address}: Через {lead} у тебя <b>{title_html}</b> {event_emoji(title)}. Начало — {when}. 🕓 {duration}"
