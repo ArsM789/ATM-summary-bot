@@ -221,24 +221,20 @@ class SummaryGenerator:
         e = self._emo
         options = {
             DayPart.MORNING: [
-                f"{name}, доброе утро! {e('sun')}",
-                f"С добрым зимним утром, {name}) {e('snowfall')}",
-                f"Ну что, {name}, новый год еще ближе! {e('sunrise')}",
-                f"Привет, {name}! Есть уже новогоднее настроение?)",
+                f"Доброе утро, {name}! {e('sun')}",
+                f"Доброе утро, {name}.",
             ],
             DayPart.DAY: [
-                f"{name}, добрый день!",
-                f"Привет, {name}! Нарядил уже елку? {e('christmas_tree')}",
-                f"{name}, привет! Заметил, как быстро уже темнеет?",
+                f"Добрый день, {name}!",
+                f"Привет, {name}!",
             ],
             DayPart.EVENING: [
-                f"{name}, добрый вечер!",
-                f"Привет, {name}! {e('moon')}",
-                f"Вечер добрый, {name}! {e('moon')}",
+                f"Добрый вечер, {name}!",
+                f"Хорошего вечера, {name}.",
             ],
             DayPart.NIGHT: [
-                f"{name}, доброй ночи! {e('moon')}",
-                f"Привет, {name}! Уже поздно, пора ложиться {e('moon')}",
+                f"Доброй ночи, {name}! {e('moon')}",
+                f"Хорошего отдыха, {name}. {e('moon')}",
             ],
         }[part]
         return self._pick(uid, f"greet:{part.value}", options)
@@ -303,22 +299,12 @@ class SummaryGenerator:
         o = advice.outfit
         wear = self._short_wear(o, advice.level)
         take = o.texts((EXTRAS,), optional=False)
-        maybe = o.texts((OUTER, CORE, LEGS, FEET, HEAD, HANDS, NECK), optional=True)
-        maybe_take = o.texts((EXTRAS,), optional=True)
-
         lines: list[str] = []
         if wear:
             label = self._pick(uid, "wear_label", ["Надеть", "Лучше надеть"])
             lines.append(f"{self._emo('jacket')} {label}: <b>{join_ru(wear[:4])}</b>")
         if take:
             lines.append(f"🎒 Взять: <b>{join_ru(take)}</b>")
-        extra: list[str] = []
-        if maybe:
-            extra.append("можно добавить: " + join_ru(maybe[:2]))
-        if maybe_take:
-            extra.append("на всякий случай взять " + join_ru(maybe_take))
-        if extra:
-            lines.append("<i>" + "; ".join(extra) + "</i>")
         if o.warnings:
             lines.append(f"⚠️ {capitalize_first(o.warnings[0])}")
         if not lines:
