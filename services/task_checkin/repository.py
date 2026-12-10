@@ -22,6 +22,7 @@ class TaskCheckin:
     response: str | None
     sent_at: int | None
     answered_at: int | None
+    message_id: int | None
 
 
 class TaskCheckinRepository:
