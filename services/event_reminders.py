@@ -140,6 +140,7 @@ class EventReminderDispatcher:
         sent = await self._send(self._bot, user_id, text)
         if sent.status is SendStatus.SENT:
             await self._log.finish(claim.log_id, "sent", now_ts=int(now_ts))
+            await self._users.set_last_used_name(user_id, address)
             return Outcome.SENT
         if sent.status is SendStatus.BLOCKED:
             await self._log.finish(claim.log_id, "blocked", sent.error, now_ts=int(now_ts))
