@@ -109,9 +109,10 @@ class SummaryGenerator:
         name_used = name in greeting  # имя в сообщении появляется один раз, а не в каждой фразе
 
         day = focus.focus_date
-        date_line = f"{capitalize_first(weekday_name(day))}, {format_date(day)}"
+        city = esc(ctx.user.city)
+        date_line = f"{capitalize_first(weekday_name(day))}, {format_date(day)} · {city}"
         if focus.is_tomorrow:
-            date_line = f"Завтра: {weekday_name(day)}, {format_date(day)}"
+            date_line = f"Завтра: {weekday_name(day)}, {format_date(day)} · {city}"
         blocks: list[str] = [
             f"<b>{greeting}</b>", f"{self._emo('calendar')} {date_line}"
         ]
@@ -222,15 +223,19 @@ class SummaryGenerator:
         options = {
             DayPart.MORNING: [
                 f"Доброе утро, {name}! {e('sun')}",
-                f"Доброе утро, {name}.",
+                f"Хорошего утра, {name}!",
+                f"Привет, {name}! Доброе утро.",
+                f"Начинаем день, {name}!",
             ],
             DayPart.DAY: [
                 f"Добрый день, {name}!",
                 f"Привет, {name}!",
+                f"Хорошего дня, {name}!",
             ],
             DayPart.EVENING: [
                 f"Добрый вечер, {name}!",
                 f"Хорошего вечера, {name}.",
+                f"Привет, {name}! Хорошего вечера.",
             ],
             DayPart.NIGHT: [
                 f"Доброй ночи, {name}! {e('moon')}",
