@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from enum import Enum
 
+from services.russian_text import lemmatize_words
+
 
 class Intent(str, Enum):
     SUMMARY = "summary"
@@ -92,25 +94,31 @@ def detect_intent(text: str) -> Intent | None:
     value = normalize(text)
     if not value or len(value.split()) > 20:
         return None
-    if value in {normalize(word) for word in CANCEL_WORDS}:
+    lemma_value = normalize(lemmatize_words(value))
+    forms = tuple(dict.fromkeys((value, lemma_value)))
+
+    if any(form in {normalize(word) for word in CANCEL_WORDS} for form in forms):
         return Intent.CANCEL
-    if value in _HOME_WORDS:
+    if any(form in _HOME_WORDS for form in forms):
         return Intent.HOME
-    if value in {"помощь", "help", "справка", "инструкция", "start"} or _has_any_phrase(
-        value, ("как пользоваться", "что умеешь", "что ты умеешь", "как это работает", "что ты можешь")
-    ):
+    if any(form in {"помощь", "help", "справка", "инструкция", "start"} or _has_any_phrase(
+        form, ("как пользоваться", "что умеешь", "что ты умеешь", "как это работает", "что ты можешь")
+    ) for form in forms):
         return Intent.HELP
 
     # Команды создания события имеют приоритет над словами «задача», «урок» и т. п.
-    if any(value.startswith(verb) for verb in _ADD_VERBS) and len(value.split()) >= 2:
+    if any(any(form.startswith(verb) for verb in _ADD_VERBS) for form in forms) and len(value.split()) >= 2:
         return Intent.ADD_EVENT
-    if _has_any_phrase(value, NEW_YEAR_PHRASES):
+    if any(_has_any_phrase(form, NEW_YEAR_PHRASES) for form in forms):
         return Intent.NEW_YEAR
-    if _has_any_phrase(value, _SUMMARY_PHRASES) or _has_any_marker(value, ("сводк",)):
+    if any(_has_any_phrase(form, _SUMMARY_PHRASES) or _has_any_marker(form, ("сводк",)) for form in forms):
         return Intent.SUMMARY
 
-    wants_weather = _has_any_marker(value, _WEATHER_MARKERS)
-    wants_clothing = _has_any_phrase(value, _CLOTHING_PHRASES) or _has_any_marker(value, _CLOTHING_MARKERS)
+    wants_weather = any(_has_any_marker(form, _WEATHER_MARKERS) for form in forms)
+    wants_clothing = any(
+        _has_any_phrase(form, _CLOTHING_PHRASES) or _has_any_marker(form, _CLOTHING_MARKERS)
+        for form in forms
+    )
     if wants_weather and wants_clothing:
         return Intent.WEATHER_AND_CLOTHING
     if wants_clothing:
@@ -118,12 +126,12 @@ def detect_intent(text: str) -> Intent | None:
     if wants_weather:
         return Intent.WEATHER
 
-    if _has_any_marker(value, ("событи", "задач", "напомин", "кружок", "кружки", "план")):
+    if any(_has_any_marker(form, ("событи", "задач", "напомин", "кружок", "кружки", "план")) for form in forms):
         return Intent.EVENTS
-    if _has_any_marker(value, ("расписан", "урок", "предмет", "заняти")):
+    if any(_has_any_marker(form, ("расписан", "урок", "предмет", "заняти")) for form in forms):
         return Intent.LESSONS
-    if _has_any_marker(value, ("настройк", "часовой пояс", "часовой", "сменить город", "поменять город", "мой город")):
+    if any(_has_any_marker(form, ("настройк", "часовой пояс", "часовой", "сменить город", "поменять город", "мой город")) for form in forms):
         return Intent.SETTINGS
-    if _has_any_marker(value, ("ошибк", "баг", "предложени", "отзыв", "жалоб", "не работает", "сломал")):
+    if any(_has_any_marker(form, ("ошибк", "баг", "предложени", "отзыв", "жалоб", "не работает", "сломал")) for form in forms):
         return Intent.FEEDBACK
     return None
