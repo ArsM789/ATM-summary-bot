@@ -47,9 +47,16 @@ def _record_matches(record, event) -> bool:
     )
 
 
+async def _retire_prompt(message: Message, record) -> None:
+    """Удаляет сохранённый вопрос check-in после однозначно обработанного ответа."""
+    if record is not None and record.message_id:
+        await ui.retire(message.bot, message.chat.id, record.message_id)
+
+
 async def _answer_no(
     user_id: int, checkin_id: int, checkins: TaskCheckinRepository,
     callback: CallbackQuery | None = None, message: Message | None = None, dialog: bool = False,
+    prompt_message_id: int | None = None,
 ) -> bool:
     updated = await checkins.mark_answered(user_id, checkin_id, "confirm")
     if not updated:
@@ -60,8 +67,12 @@ async def _answer_no(
         return False
     if callback:
         await callback.answer("Оставляем всё как есть.")
+        if callback.message:
+            await ui.retire(callback.bot, callback.message.chat.id, callback.message.message_id)
     if message:
         await ui.show(message, "Хорошо, ничего не меняю. Оставляем всё как запланировано.", dialog=dialog)
+        if prompt_message_id:
+            await ui.retire(message.bot, message.chat.id, prompt_message_id)
     return True
 
 
@@ -111,7 +122,6 @@ async def checkin_yes_no(
     if choice == "no":
         await state.clear()
         await _answer_no(user.telegram_id, checkin_id, checkins, callback=callback)
-        await ui.strip_keyboard(callback)
         return
 
     await state.clear()
@@ -156,7 +166,8 @@ async def apply_one_change(
     parsed = parse_checkin(message.text or "")
     text = (message.text or "").strip()
     if parsed.intent in {CheckinIntent.NO, CheckinIntent.CONFIRM}:
-        await _answer_no(user.telegram_id, checkin_id, checkins, message=message, dialog=True)
+        await _answer_no(user.telegram_id, checkin_id, checkins, message=message, dialog=True,
+                         prompt_message_id=record.message_id)
         await state.clear()
         return
     if parsed.intent is CheckinIntent.CANCEL:
@@ -168,6 +179,7 @@ async def apply_one_change(
         if changed:
             await checkins.mark_answered(user.telegram_id, checkin_id, "cancel")
             await ui.show(message, f"Хорошо, «{event.title}» отключено.", dialog=True)
+            await _retire_prompt(message, record)
         else:
             await ui.show(message, "Событие успело измениться. Ничего не менял.", dialog=True)
         await state.clear()
@@ -181,6 +193,7 @@ async def apply_one_change(
         if changed:
             await checkins.mark_answered(user.telegram_id, checkin_id, "done")
             await ui.show(message, f"Отметил «{event.title}» как выполненное.", dialog=True)
+            await _retire_prompt(message, record)
         else:
             await ui.show(message,"Событие успело измениться. Ничего не менял.", dialog=True)
         await state.clear()
@@ -224,6 +237,7 @@ async def apply_one_change(
     if changed:
         await checkins.mark_answered(user.telegram_id, checkin_id, "reschedule")
         await ui.show(message, f"Готово, перенёс «{event.title}» на {local_dt:%d.%m.%Y в %H:%M}.", dialog=True)
+        await _retire_prompt(message, record)
     else:
         await ui.show(message, "Событие успело измениться. Перенос не применён.", dialog=True)
     await state.clear()
@@ -255,7 +269,8 @@ async def handle_natural_reply(
     if parsed.intent is CheckinIntent.UNCLEAR:
         return UNHANDLED
     if parsed.intent in {CheckinIntent.NO, CheckinIntent.CONFIRM}:
-        await _answer_no(user.telegram_id, record.id, checkins, message=message)
+        await _answer_no(user.telegram_id, record.id, checkins, message=message,
+                         prompt_message_id=record.message_id)
         return
     if parsed.intent is CheckinIntent.YES or parsed.intent is CheckinIntent.RESCHEDULE:
         await state.set_state(CheckinDialog.change_details)
@@ -271,6 +286,7 @@ async def handle_natural_reply(
             fresh=True,
             dialog=True,
         )
+        await _retire_prompt(message, record)
         return
     if parsed.intent is CheckinIntent.CANCEL:
         changed = await user_events.set_status_from_checkin(
@@ -281,6 +297,7 @@ async def handle_natural_reply(
         if changed:
             await checkins.mark_answered(user.telegram_id, record.id, "cancel")
             await message.answer(f"Понял, «{event.title}» отключено.")
+            await _retire_prompt(message, record)
         else:
             await message.answer("Событие успело измениться. Ничего не менял.")
         return
@@ -293,6 +310,7 @@ async def handle_natural_reply(
         if changed:
             await checkins.mark_answered(user.telegram_id, record.id, "done")
             await message.answer(f"Отметил «{event.title}» как выполненное.")
+            await _retire_prompt(message, record)
         else:
             await message.answer("Событие успело измениться. Ничего не менял.")
         return
