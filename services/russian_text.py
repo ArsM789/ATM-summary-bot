@@ -32,4 +32,4 @@ def lemmatize_words(text: str) -> str:
         parsed = analyzer.parse(word)
         return parsed[0].normal_form if parsed else word
 
-    return re.sub(r"[^\\W\\d_]+", replace, text.casefold(), flags=re.UNICODE)
+    return re.sub(r"[^\W\d_]+", replace, text.casefold(), flags=re.UNICODE)
