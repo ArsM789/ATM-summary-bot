@@ -16,7 +16,7 @@ import aiosqlite
 
 logger = logging.getLogger(__name__)
 
-LATEST_VERSION = 9
+LATEST_VERSION = 10
 EVENING_TIME = "18:00"  # вечерняя сводка (на завтра) по умолчанию
 
 
@@ -261,7 +261,12 @@ async def _migrate_to_9(conn: aiosqlite.Connection) -> None:
     )
 
 
-_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9}
+async def _migrate_to_10(conn: aiosqlite.Connection) -> None:
+    """ID Telegram-сообщения с уточнением — для удаления после ответа пользователя."""
+    await _add_column(conn, "task_checkins", "message_id", "INTEGER")
+
+
+_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9, 10: _migrate_to_10}
 
 
 def _backup_sync(path: Path, version: int) -> Path:

@@ -97,7 +97,7 @@ class CheckinPolicyTests(unittest.TestCase):
     def test_question_contains_date_and_time(self):
         candidate = checkin_candidate(self.event, self.now)
         self.assertEqual(format_checkin_question(candidate),
-                         "У тебя тренировка 10.12 в 16:00. Всё в силе?")
+                         "У тебя запланировано событие «Тренировка» на 10.12 в 16:00. Всё в силе?")
 
     def test_old_checkin_does_not_match_edited_event(self):
         candidate = checkin_candidate(self.event, self.now)

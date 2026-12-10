@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from html import escape
 from datetime import date, datetime, timezone
 
 from database.models import UserEvent
@@ -75,7 +76,8 @@ def checkin_candidate(event: UserEvent, now_ts: float) -> CheckinCandidate | Non
 
 
 def format_checkin_question(candidate: CheckinCandidate) -> str:
+    title = escape(candidate.event.title, quote=False)
     return (
-        f"У тебя {candidate.event.title.lower()} {candidate.start:%d.%m} в "
-        f"{candidate.start:%H:%M}. Всё в силе?"
+        f"У тебя запланировано событие «{title}» на "
+        f"{candidate.start:%d.%m} в {candidate.start:%H:%M}. Всё в силе?"
     )

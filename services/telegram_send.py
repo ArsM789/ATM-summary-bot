@@ -29,6 +29,7 @@ class SendStatus(str, Enum):
 class SendResult:
     status: SendStatus
     error: str | None = None
+    message_id: int | None = None
 
 
 async def _safe_call(
@@ -43,8 +44,8 @@ async def _safe_call(
     last_error = "unknown"
     for attempt in range(1, max_attempts + 1):
         try:
-            await call()
-            return SendResult(SendStatus.SENT)
+            sent = await call()
+            return SendResult(SendStatus.SENT, message_id=getattr(sent, "message_id", None))
         except TelegramRetryAfter as exc:
             last_error = f"RetryAfter {exc.retry_after}s"
             logger.warning("Telegram просит подождать %ss (chat %s), попытка %d/%d", exc.retry_after, chat_id, attempt, max_attempts)

@@ -5,6 +5,8 @@ import re
 from dataclasses import dataclass
 from enum import Enum
 
+from services.russian_text import lemmatize_words
+
 
 class CheckinIntent(str, Enum):
     YES = "yes"                 # user wants to change something
@@ -51,16 +53,19 @@ def parse_checkin(text: str) -> ParsedCheckin:
     value = normalize(text)
     if not value:
         return ParsedCheckin(CheckinIntent.UNCLEAR)
-    if _NEGATIVE_UNCERTAIN.search(value):
+    # Проверяем исходную фразу и леммы: так формы «перенесу», «перенести» и
+    # «передвинуть» приводятся к общей основе без потери исходного контекста.
+    forms = (value, lemmatize_words(value))
+    if any(_NEGATIVE_UNCERTAIN.search(form) for form in forms):
         return ParsedCheckin(CheckinIntent.UNCLEAR)
-    if _NO.fullmatch(value):
+    if any(_NO.fullmatch(form) for form in forms):
         return ParsedCheckin(CheckinIntent.NO)
-    if _DONE.search(value):
+    if any(_DONE.search(form) for form in forms):
         return ParsedCheckin(CheckinIntent.DONE)
-    if _CANCEL.search(value):
+    if any(_CANCEL.search(form) for form in forms):
         return ParsedCheckin(CheckinIntent.CANCEL)
-    if _MOVE.search(value):
+    if any(_MOVE.search(form) for form in forms):
         return ParsedCheckin(CheckinIntent.RESCHEDULE)
-    if _YES.fullmatch(value):
+    if any(_YES.fullmatch(form) for form in forms):
         return ParsedCheckin(CheckinIntent.YES)
     return ParsedCheckin(CheckinIntent.UNCLEAR)

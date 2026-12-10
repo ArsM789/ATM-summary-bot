@@ -178,9 +178,8 @@ class NextTaskBlockTests(DbCase):
         self.assertNotIn("Секция", text); self.assertNotIn("Урок английского", text)
         lessons_end = text.index("</blockquote>", text.index("📚"))
         task_pos = text.index("⏰ Ближайшая задача")
-        closing_pos = text.rindex("<i>")                                              # концовка — последний курсив
         self.assertLess(lessons_end, task_pos)                                  # сразу после расписания
-        self.assertLess(task_pos, closing_pos)
+        self.assertNotIn("<i>", text)                                            # сводка не добавляет лишнюю концовку
         self.assertEqual(text[lessons_end + len("</blockquote>"):task_pos], "\n\n")   # без лишних блоков между ними
 
     async def test_next_task_moves_forward_during_the_day(self):
