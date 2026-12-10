@@ -5,4 +5,5 @@ aiohttp>=3.10,<4
 aiosqlite>=0.21,<1
 APScheduler>=3.11.2,<4
 python-dotenv>=1.0.1,<2
+pymorphy3>=2.0,<3
 tzdata>=2024.1
