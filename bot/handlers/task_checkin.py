@@ -139,6 +139,7 @@ async def checkin_yes_no(
             "Для переноса укажи новую дату и время строго в формате ДД.ММ.ГГГГ ЧЧ:ММ. "
             "Если передумал — напиши «оставить как есть»."
         )
+        await ui.retire(callback.bot, callback.message.chat.id, callback.message.message_id)
 
 
 @router.message(CheckinDialog.change_details, F.text)
