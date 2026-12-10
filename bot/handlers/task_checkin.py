@@ -71,7 +71,7 @@ async def _answer_no(
             await ui.retire(callback.bot, callback.message.chat.id, callback.message.message_id)
     if message:
         await ui.show(message, "Хорошо, ничего не меняю. Оставляем всё как запланировано.", dialog=dialog)
-        if prompt_message_id:
+        if prompt_message_id and not dialog:
             await ui.retire(message.bot, message.chat.id, prompt_message_id)
     return True
 
@@ -179,7 +179,6 @@ async def apply_one_change(
         if changed:
             await checkins.mark_answered(user.telegram_id, checkin_id, "cancel")
             await ui.show(message, f"Хорошо, «{event.title}» отключено.", dialog=True)
-            await _retire_prompt(message, record)
         else:
             await ui.show(message, "Событие успело измениться. Ничего не менял.", dialog=True)
         await state.clear()
@@ -193,7 +192,6 @@ async def apply_one_change(
         if changed:
             await checkins.mark_answered(user.telegram_id, checkin_id, "done")
             await ui.show(message, f"Отметил «{event.title}» как выполненное.", dialog=True)
-            await _retire_prompt(message, record)
         else:
             await ui.show(message,"Событие успело измениться. Ничего не менял.", dialog=True)
         await state.clear()
@@ -237,7 +235,6 @@ async def apply_one_change(
     if changed:
         await checkins.mark_answered(user.telegram_id, checkin_id, "reschedule")
         await ui.show(message, f"Готово, перенёс «{event.title}» на {local_dt:%d.%m.%Y в %H:%M}.", dialog=True)
-        await _retire_prompt(message, record)
     else:
         await ui.show(message, "Событие успело измениться. Перенос не применён.", dialog=True)
     await state.clear()
