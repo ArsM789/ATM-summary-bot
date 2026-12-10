@@ -35,6 +35,7 @@ class TaskCheckinRepository:
             occurrence_key=row["occurrence_key"], event_start_ts=row["event_start_ts"],
             status=row["status"], response=row["response"], sent_at=row["sent_at"],
             answered_at=row["answered_at"],
+            message_id=row["message_id"] if "message_id" in row.keys() else None,
         )
 
     async def claim(
@@ -79,11 +80,13 @@ class TaskCheckinRepository:
             (now, now),
         )
 
-    async def mark_sent(self, checkin_id: int, now_ts: int | None = None) -> bool:
+    async def mark_sent(
+        self, checkin_id: int, now_ts: int | None = None, message_id: int | None = None,
+    ) -> bool:
         now = int(time.time()) if now_ts is None else int(now_ts)
         return await self._db.execute(
-            "UPDATE task_checkins SET status='sent', sent_at=?, updated_at=? "
-            "WHERE id=? AND status='pending'", (now, now, checkin_id)
+            "UPDATE task_checkins SET status='sent', sent_at=?, updated_at=?, message_id=? "
+            "WHERE id=? AND status='pending'", (now, now, message_id, checkin_id)
         ) == 1
 
     async def mark_answered(
