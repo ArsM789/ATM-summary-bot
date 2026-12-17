@@ -50,7 +50,17 @@ class DemoSyncApiTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         settings = make_settings(Path(self.temp_dir.name) / "demo-sync.db")
-        self.client = TestClient(create_app(settings))
+        app = create_app(settings)
+
+        @app.post("/_test/mark-schedule-running")
+        async def mark_schedule_running(request):
+            await request.app.state.database.execute(
+                "UPDATE data_sync_status SET status = 'running' "
+                "WHERE provider = 'demo' AND entity_type = 'schedule' AND entity_key = 'user:10101'"
+            )
+            return {"ok": True}
+
+        self.client = TestClient(app)
         self.client.__enter__()
         self.admin_token = self._login(10101)
         self.other_token = self._login(20202)
@@ -116,12 +126,7 @@ class DemoSyncApiTests(unittest.TestCase):
         self.client.post("/api/v1/dev/demo/reload", headers=headers)
         database = self.client.__enter__ if False else None
         # The public status contract must preserve the running state for a concurrent client.
-        db = self.client.app.state.database
-        import asyncio
-        asyncio.run(db.execute(
-            "UPDATE data_sync_status SET status = 'running' "
-            "WHERE provider = 'demo' AND entity_type = 'schedule' AND entity_key = 'user:10101'"
-        ))
+        self.client.post("/_test/mark-schedule-running")
         response = self.client.get("/api/v1/sync/status", headers=headers)
         schedule_state = next(x for x in response.json()["items"] if x["entity_type"] == "schedule")
         self.assertTrue(schedule_state["is_loading"])
@@ -133,18 +138,13 @@ class DemoSyncApiTests(unittest.TestCase):
         )
         self.assertEqual(forbidden.status_code, 403)
 
-        self.client.__exit__(None, None, None)
         settings = make_settings(Path(self.temp_dir.name) / "disabled.db", demo_enabled=False)
-        disabled = TestClient(create_app(settings))
-        disabled.__enter__()
-        try:
+        with TestClient(create_app(settings)) as disabled:
             token = self._login_with(disabled, 10101)
             response = disabled.post(
                 "/api/v1/dev/demo/reload", headers=self._headers(token)
             )
             self.assertEqual(response.status_code, 404)
-        finally:
-            disabled.__exit__(None, None, None)
 
     @staticmethod
     def _login_with(client: TestClient, telegram_id: int) -> str:
