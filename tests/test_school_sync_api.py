@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
 import tempfile
+import threading
 import time
 import unittest
 from datetime import date, timedelta
@@ -53,12 +55,20 @@ class DemoSyncApiTests(unittest.TestCase):
         settings = make_settings(Path(self.temp_dir.name) / "demo-sync.db")
         app = create_app(settings)
 
-        @app.post("/_test/mark-schedule-running")
-        async def mark_schedule_running(request: Request):
-            await request.app.state.database.execute(
+        self.writer_started = threading.Event()
+        self.release_writer = threading.Event()
+
+        @app.post("/_test/hold-writer")
+        async def hold_writer(request: Request):
+            database = request.app.state.database
+            await database.execute(
                 "UPDATE data_sync_status SET status = 'running' "
                 "WHERE provider = 'demo' AND entity_type = 'schedule' AND entity_key = 'user:10101'"
             )
+            async with database.transaction() as conn:
+                await conn.execute("UPDATE users SET name = name WHERE telegram_id = 10101")
+                self.writer_started.set()
+                await asyncio.to_thread(self.release_writer.wait, 2)
             return {"ok": True}
 
         self.client = TestClient(app)
@@ -122,12 +132,20 @@ class DemoSyncApiTests(unittest.TestCase):
         self.assertTrue(all(item["status"] == "success" for item in sync.json()["items"]))
         self.assertTrue(all(item["is_loading"] is False for item in sync.json()["items"]))
 
-    def test_running_status_is_exposed_as_loading_state(self):
+    def test_running_status_is_visible_while_shared_database_writer_is_locked(self):
+        from concurrent.futures import ThreadPoolExecutor
+
         headers = self._headers(self.admin_token)
         self.client.post("/api/v1/dev/demo/reload", headers=headers)
-        # The public status contract must preserve the running state for a concurrent client.
-        self.client.post("/_test/mark-schedule-running")
-        response = self.client.get("/api/v1/sync/status", headers=headers)
+        # Keep the shared Database transaction lock held while a second HTTP request
+        # reads sync state through its independent SQLite WAL reader connection.
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            writer = executor.submit(self.client.post, "/_test/hold-writer")
+            self.assertTrue(self.writer_started.wait(timeout=2))
+            response = self.client.get("/api/v1/sync/status", headers=headers)
+            self.release_writer.set()
+            self.assertEqual(writer.result(timeout=3).status_code, 200)
+        self.assertEqual(response.status_code, 200, response.text)
         schedule_state = next(x for x in response.json()["items"] if x["entity_type"] == "schedule")
         self.assertTrue(schedule_state["is_loading"])
         self.assertEqual(schedule_state["status"], "running")
