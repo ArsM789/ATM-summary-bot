@@ -72,8 +72,8 @@ def validate_telegram_init_data(
         f"{key}={value}" for key, value in sorted(values.items()) if key != "hash"
     )
     secret_key = hmac.new(
-        key=b"WebAppData",
-        msg=bot_token.encode("utf-8"),
+        key=bot_token.encode("utf-8"),
+        msg=b"WebAppData",
         digestmod=hashlib.sha256,
     ).digest()
     expected_hash = hmac.new(

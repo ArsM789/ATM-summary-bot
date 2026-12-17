@@ -22,7 +22,7 @@ def make_init_data(*, auth_date: int = 1_700_000_000, user: dict | None = None) 
         ),
     }
     check_string = "\n".join(f"{key}={value}" for key, value in sorted(fields.items()))
-    secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+    secret_key = hmac.new(BOT_TOKEN.encode(), b"WebAppData", hashlib.sha256).digest()
     fields["hash"] = hmac.new(secret_key, check_string.encode(), hashlib.sha256).hexdigest()
     return urlencode(fields)
 
