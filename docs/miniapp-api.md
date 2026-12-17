@@ -71,10 +71,10 @@ Use a separate local database. The sample school is explicitly named `DEMO â€” Ð
 
 ```bash
 # .env for an isolated local run
-APP_ENV=development
-DEYLO_ENABLE_DEMO_TOOLS=true
-ADMIN_ID=<your Telegram ID>
-DATABASE_PATH=data/deylo-demo.db
+export APP_ENV=development
+export DEYLO_ENABLE_DEMO_TOOLS=true
+export ADMIN_ID=<your Telegram ID>
+export DATABASE_PATH=data/deylo-demo.db
 
 # Fill the explicit DB with the demo profile and fixtures
 python -m scripts.seed_demo_data --telegram-id <your Telegram ID> --database-path data/deylo-demo.db --confirm
