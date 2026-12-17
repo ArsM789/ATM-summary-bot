@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request, status
@@ -11,6 +12,7 @@ from database.models import User
 
 
 _bearer = HTTPBearer(auto_error=False)
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +29,13 @@ async def get_authenticated_session(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Требуется авторизация",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not _TOKEN_RE.fullmatch(credentials.credentials):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Сессия недействительна или истекла",
             headers={"WWW-Authenticate": "Bearer"},
         )
 

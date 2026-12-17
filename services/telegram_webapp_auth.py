@@ -104,7 +104,7 @@ def validate_telegram_init_data(
 
     telegram_id = user_data.get("id")
     first_name = user_data.get("first_name")
-    if type(telegram_id) is not int or telegram_id <= 0:
+    if type(telegram_id) is not int or not 1 <= telegram_id < (1 << 52):
         raise TelegramInitDataError("Некорректный Telegram ID")
     if not isinstance(first_name, str) or not first_name.strip() or len(first_name) > 256:
         raise TelegramInitDataError("Некорректное имя пользователя Telegram")

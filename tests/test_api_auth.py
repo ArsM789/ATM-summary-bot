@@ -145,6 +145,13 @@ class MiniAppApiTests(unittest.TestCase):
         deleted = self.client.delete(f"/api/v1/tasks/{task['id']}", headers=owner_headers)
         self.assertEqual(deleted.status_code, 204)
 
+    def test_malformed_bearer_token_is_rejected(self):
+        response = self.client.get(
+            "/api/v1/me",
+            headers={"Authorization": "Bearer not-a-real-session-token"},
+        )
+        self.assertEqual(response.status_code, 401)
+
     def test_api_requires_authentication_and_validates_task_dates(self):
         unauthenticated = self.client.get("/api/v1/tasks")
         self.assertEqual(unauthenticated.status_code, 401)

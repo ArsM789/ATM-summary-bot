@@ -28,6 +28,15 @@ def make_init_data(*, auth_date: int = 1_700_000_000, user: dict | None = None) 
 
 
 class TelegramInitDataTests(unittest.TestCase):
+    def test_signature_matches_independent_reference_vector(self):
+        # Fixed digest computed from Telegram's documented HMAC key derivation.
+        data = make_init_data(auth_date=1_700_000_000)
+        parsed_hash = dict(part.split("=", 1) for part in data.split("&"))["hash"]
+        self.assertEqual(
+            parsed_hash,
+            "cf4cb6b19d0aad178eb7937e7ba9a5d578dc7ea21cb817398d4f219652c1a079",
+        )
+
     NOW = 1_700_000_100
 
     def test_valid_init_data_returns_trusted_identity(self):
@@ -68,9 +77,15 @@ class TelegramInitDataTests(unittest.TestCase):
             validate_telegram_init_data(data, BOT_TOKEN, now_ts=self.NOW)
 
     def test_invalid_telegram_user_id_is_rejected(self):
-        data = make_init_data(auth_date=self.NOW, user={"id": "12345", "first_name": "Test"})
-        with self.assertRaises(TelegramInitDataError):
-            validate_telegram_init_data(data, BOT_TOKEN, now_ts=self.NOW)
+        invalid_users = [
+            {"id": "12345", "first_name": "Test"},
+            {"id": 1 << 52, "first_name": "Test"},
+        ]
+        for user in invalid_users:
+            with self.subTest(user=user):
+                data = make_init_data(auth_date=self.NOW, user=user)
+                with self.assertRaises(TelegramInitDataError):
+                    validate_telegram_init_data(data, BOT_TOKEN, now_ts=self.NOW)
 
     def test_missing_signature_is_rejected(self):
         data = make_init_data(auth_date=self.NOW).split("&hash=", 1)[0]

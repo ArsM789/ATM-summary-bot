@@ -4,9 +4,13 @@ Only a SHA-256 digest of the opaque bearer token is stored in SQLite.
 """
 from __future__ import annotations
 
+import re
 import time
 
 from database.database import Database
+
+
+_TOKEN_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 class AuthSessionRepository:
@@ -22,8 +26,10 @@ class AuthSessionRepository:
         now_ts: int | None = None,
     ) -> None:
         now = int(time.time()) if now_ts is None else int(now_ts)
-        if len(token_hash) != 64:
+        if not _TOKEN_HASH_RE.fullmatch(token_hash):
             raise ValueError("token_hash должен быть SHA-256 hex digest")
+        if telegram_id <= 0 or expires_at <= now:
+            raise ValueError("Некорректный пользователь или срок действия сессии")
         async with self._db.transaction() as conn:
             await conn.execute(
                 "DELETE FROM api_sessions WHERE expires_at <= ? OR "
