@@ -16,7 +16,7 @@ import aiosqlite
 
 logger = logging.getLogger(__name__)
 
-LATEST_VERSION = 10
+LATEST_VERSION = 11
 EVENING_TIME = "18:00"  # вечерняя сводка (на завтра) по умолчанию
 
 
@@ -286,7 +286,35 @@ async def _migrate_to_10(conn: aiosqlite.Connection) -> None:
     )
 
 
-_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9, 10: _migrate_to_10}
+
+
+async def _migrate_to_11(conn: aiosqlite.Connection) -> None:
+    """Create the personal-task entity, separate from calendar events and class homework."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS tasks (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id      INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+            title        TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
+            description  TEXT,
+            due_date     TEXT,
+            due_time     TEXT,
+            priority     INTEGER NOT NULL DEFAULT 2 CHECK (priority BETWEEN 1 AND 3),
+            status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','completed','cancelled')),
+            source       TEXT NOT NULL DEFAULT 'bot' CHECK (source IN ('bot','miniapp','ai','homework')),
+            created_at   TEXT NOT NULL,
+            updated_at   TEXT NOT NULL,
+            completed_at TEXT
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_tasks_user_status_due "
+        "ON tasks(user_id, status, due_date, due_time)"
+    )
+
+
+_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9, 10: _migrate_to_10, 11: _migrate_to_11}
 
 
 def _backup_sync(path: Path, version: int) -> Path:
