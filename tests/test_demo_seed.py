@@ -12,6 +12,7 @@ from database.demo_seed import seed_demo_school
 from database.school_repository import SchoolDataRepository
 from services.registration_service import RegistrationService
 from services.school_services import GradeService, HomeworkService, ScheduleService
+from bot.handlers.school_data import format_grades, format_homework, format_profile, format_schedule
 
 
 class DemoSeedTests(unittest.IsolatedAsyncioTestCase):
@@ -61,6 +62,10 @@ class DemoSeedTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(homework), 5)
         self.assertEqual(len(grades), 3)
         self.assertEqual(result["timetable_lessons"], 20)
+        self.assertIn("9Д", format_profile(profile))
+        self.assertIn(lessons[0].subject, format_schedule(monday, lessons))
+        self.assertIn(homework[0].description, format_homework(homework))
+        self.assertIn(grades[0].value, format_grades(grades))
         self.assertEqual(result["status"], "success")
 
     async def test_repeated_seed_is_idempotent_and_preserves_personal_homework_status(self):
@@ -75,12 +80,8 @@ class DemoSeedTests(unittest.IsolatedAsyncioTestCase):
         first_counts = await self._counts()
 
         item = await self.db.fetchone("SELECT id FROM homework WHERE source = 'demo' LIMIT 1")
-        await self.db.execute(
-            """
-            INSERT INTO user_homework_status (homework_id, telegram_id, status)
-            VALUES (?, ?, 'completed')
-            """,
-            (item["id"], self.telegram_id),
+        await HomeworkService(SchoolDataRepository(self.db)).set_status(
+            self.telegram_id, int(item["id"]), "completed"
         )
 
         await seed_demo_school(self.db, self.telegram_id)
