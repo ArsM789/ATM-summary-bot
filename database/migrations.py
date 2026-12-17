@@ -503,21 +503,31 @@ def _backup_sync(path: Path, version: int) -> Path:
 
 
 async def run_migrations(conn: aiosqlite.Connection, path: Path, had_data: bool) -> None:
-    cursor = await conn.execute("PRAGMA user_version")
-    current = (await cursor.fetchone())[0]
-    if current >= LATEST_VERSION:
-        return
-    if had_data and current >= 1:
-        backup = await asyncio.to_thread(_backup_sync, path, current)
-        logger.info("Копия БД перед миграцией: %s", backup)
-    for version in range(max(current, 1) + 1, LATEST_VERSION + 1):
-        logger.info("Применяю миграцию БД до версии %d", version)
-        await conn.commit()
-        await conn.execute("BEGIN")
-        try:
+    """Apply pending migrations under one SQLite write lock.
+
+    The bot and FastAPI process share one database file. BEGIN IMMEDIATE serializes
+    startup migrations across processes; the version is read only after acquiring
+    the lock, so the second process observes the version committed by the first.
+    All pending DDL is atomic as one upgrade.
+    """
+    try:
+        await conn.execute("BEGIN IMMEDIATE")
+        cursor = await conn.execute("PRAGMA user_version")
+        current = (await cursor.fetchone())[0]
+        if current >= LATEST_VERSION:
+            await conn.commit()
+            return
+
+        if had_data and current >= 1:
+            backup = await asyncio.to_thread(_backup_sync, path, current)
+            logger.info("Копия БД перед миграцией: %s", backup)
+
+        for version in range(max(current, 1) + 1, LATEST_VERSION + 1):
+            logger.info("Применяю миграцию БД до версии %d", version)
             await _MIGRATIONS[version](conn)
             await conn.execute(f"PRAGMA user_version={version}")
-            await conn.commit()
-        except BaseException:
-            await conn.rollback()
-            raise
+
+        await conn.commit()
+    except BaseException:
+        await conn.rollback()
+        raise
