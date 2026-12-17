@@ -13,13 +13,14 @@ from aiogram.types import BotCommand
 
 from bot.handlers import (
     admin, errors, events as events_handlers, fallback, feedback, inline_mode, lessons, nav, onboarding, task_checkin, tasks,
-    schedule, settings as settings_handlers, start, summary,
+    schedule, school_data as school_data_handlers, settings as settings_handlers, start, summary,
 )
 from bot.keyboards.main_menu import summary_keyboard
 from bot.middlewares import UserMiddleware
 from config import BASE_DIR, ConfigError, load_settings
 from database.database import Database
 from database.task_repository import TaskRepository
+from database.school_repository import SchoolDataRepository
 from database.repositories import (
     BroadcastRepository, EventLogRepository, FeedbackRepository, NotificationLogRepository,
     ScheduleRepository, UserEventRepository, UserRepository, WeeklyScheduleRepository,
@@ -34,6 +35,8 @@ from services.scheduler import SummaryScheduler
 from services.summary_generator import SummaryGenerator
 from services.summary_service import SummaryService
 from services.task_service import TaskService
+from services.registration_service import RegistrationService
+from services.school_services import ScheduleService, HomeworkService, GradeService
 from services.weather import WeatherService
 from utils.formatting import EmojiPack
 from utils.helpers import InFlightGuard, setup_logging
@@ -47,6 +50,11 @@ COMMANDS = [
     BotCommand(command="lessons", description="Моё расписание уроков"),
     BotCommand(command="events", description="Мои события и напоминания"),
     BotCommand(command="tasks", description="Мои личные задачи"),
+    BotCommand(command="school", description="Мой школьный профиль"),
+    BotCommand(command="school_schedule", description="Расписание уроков на сегодня"),
+    BotCommand(command="homework", description="Домашние задания класса"),
+    BotCommand(command="homework_done", description="Отметить домашнее задание выполненным"),
+    BotCommand(command="grades", description="Мои оценки"),
     BotCommand(command="schedule", description="Время автосводок"),
     BotCommand(command="feedback", description="Сообщить об ошибке / идея"),
     BotCommand(command="help", description="Помощь и меню"),
@@ -82,6 +90,11 @@ async def main() -> int:
     notification_log = NotificationLogRepository(db)
     user_events = UserEventRepository(db)
     task_service = TaskService(TaskRepository(db))
+    school_repository = SchoolDataRepository(db)
+    school_registration = RegistrationService(school_repository)
+    school_schedule = ScheduleService(school_repository)
+    school_homework = HomeworkService(school_repository)
+    school_grades = GradeService(school_repository)
     feedback_repo = FeedbackRepository(db)
     broadcast_repo = BroadcastRepository(db)
     generator = SummaryGenerator(EmojiPack(settings.custom_emoji))
@@ -113,6 +126,8 @@ async def main() -> int:
         settings=settings, users=users, weekly=weekly, schedules=schedules, feedback=feedback_repo,
         weather=weather, summaries=summaries, broadcast=broadcast, guard=InFlightGuard(),
         events=events, event_repo=event_repo, user_events=user_events, checkins=task_checkins, tasks=task_service,
+        registration=school_registration, school_schedule=school_schedule,
+        school_homework=school_homework, school_grades=school_grades,
     )
     middleware = UserMiddleware(users)
     dp.message.outer_middleware(middleware)
@@ -131,6 +146,7 @@ async def main() -> int:
     dp.include_router(events_handlers.router)
     dp.include_router(task_checkin.router)
     dp.include_router(tasks.router)
+    dp.include_router(school_data_handlers.router)
     dp.include_router(feedback.router)
     dp.include_router(admin.router)
     dp.include_router(inline_mode.router)
