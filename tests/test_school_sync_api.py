@@ -124,7 +124,6 @@ class DemoSyncApiTests(unittest.TestCase):
     def test_running_status_is_exposed_as_loading_state(self):
         headers = self._headers(self.admin_token)
         self.client.post("/api/v1/dev/demo/reload", headers=headers)
-        database = self.client.__enter__ if False else None
         # The public status contract must preserve the running state for a concurrent client.
         self.client.post("/_test/mark-schedule-running")
         response = self.client.get("/api/v1/sync/status", headers=headers)
