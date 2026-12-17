@@ -100,5 +100,17 @@ The bot and Mini App use the same personal-task service. In Telegram, use `/task
 
 Interactive API documentation is available at `/docs`. Do not expose the development server directly to the internet; use HTTPS in production.
 
+For local school-data testing, use a separate database and the explicit demo seeder:
+
+```bash
+APP_ENV=development
+DEYLO_ENABLE_DEMO_TOOLS=true
+ADMIN_ID=<your Telegram ID>
+DATABASE_PATH=data/deylo-demo.db
+python -m scripts.seed_demo_data --telegram-id <your Telegram ID> --database-path data/deylo-demo.db --confirm
+```
+
+The fake dataset is labeled `DEMO — Школа № 12` / `9Д`, contains timetable, homework and private grades, and can be safely refreshed. The bot commands `/school`, `/school_schedule`, `/homework`, `/homework_done <id>` and `/grades` read the same backend records. Never run the demo seeder against a production database.
+
 
 See [docs/miniapp-api.md](docs/miniapp-api.md) for the Mini App API contract, auth flow and deployment notes.
