@@ -73,7 +73,7 @@ def install_error_handlers(app: FastAPI) -> None:
     async def handle_database_operational_error(request: Request, exc: sqlite3.OperationalError) -> JSONResponse:
         busy = "locked" in str(exc).lower() or "busy" in str(exc).lower()
         status_code = HTTP_503_SERVICE_UNAVAILABLE if busy else HTTP_500_INTERNAL_SERVER_ERROR
-        logger.exception("SQLite operation failed; request_id=%s", _request_id(request))
+        logger.error("SQLite operation failed; request_id=%s", _request_id(request), exc_info=(type(exc), exc, exc.__traceback__))
         return JSONResponse(
             status_code=status_code,
             content={
@@ -90,7 +90,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(sqlite3.Error)
     async def handle_database_error(request: Request, exc: sqlite3.Error) -> JSONResponse:
-        logger.exception("SQLite error; request_id=%s", _request_id(request))
+        logger.error("SQLite error; request_id=%s", _request_id(request), exc_info=(type(exc), exc, exc.__traceback__))
         return JSONResponse(
             status_code=HTTP_500_INTERNAL_SERVER_ERROR,
             content={
@@ -106,7 +106,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled API error; request_id=%s", _request_id(request))
+        logger.error("Unhandled API error; request_id=%s", _request_id(request), exc_info=(type(exc), exc, exc.__traceback__))
         return JSONResponse(
             status_code=HTTP_500_INTERNAL_SERVER_ERROR,
             content={
