@@ -13,6 +13,7 @@ router = APIRouter(tags=["sync"])
 
 class SyncStateItem(BaseModel):
     entity_type: str
+    provider: str | None = None
     status: str
     is_loading: bool
     retryable: bool
@@ -32,14 +33,16 @@ async def get_sync_status(
 ) -> SyncStatusResponse:
     rows = await request.app.state.database.fetchall(
         """
-        SELECT entity_type, status, last_synced_at, last_error, updated_at
+        SELECT provider, entity_type, status, last_synced_at, last_error, updated_at
         FROM data_sync_status
-        WHERE provider = 'demo' AND entity_key = ?
-        ORDER BY entity_type
+        WHERE entity_key = ?
+        ORDER BY updated_at DESC
         """,
         (f"user:{session.user.telegram_id}",),
     )
-    by_type = {row["entity_type"]: row for row in rows}
+    by_type = {}
+    for row in rows:
+        by_type.setdefault(row["entity_type"], row)
     items = []
     for entity_type in ("profile", "schedule", "homework", "grades"):
         row = by_type.get(entity_type)
@@ -47,6 +50,7 @@ async def get_sync_status(
         items.append(
             SyncStateItem(
                 entity_type=entity_type,
+                provider=row["provider"] if row else None,
                 status=current_status,
                 is_loading=current_status == "running",
                 retryable=current_status in {"error", "unavailable"},
