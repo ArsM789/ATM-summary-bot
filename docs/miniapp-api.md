@@ -55,9 +55,38 @@ Every task query and mutation is scoped to the authenticated user. The Telegram 
 - `GET /api/v1/grades`
 - `GET /api/v1/grades/{grade_id}`
 
+### Synchronization status and development reload
+- `GET /api/v1/sync/status` — current user's profile, timetable, homework and grade sync state.
+- `POST /api/v1/dev/demo/reload` — rebuild the local demo fixture; available only when `APP_ENV=development`, `DEYLO_ENABLE_DEMO_TOOLS=true` and the authenticated user matches `ADMIN_ID`.
+
+Each sync item exposes `status` (`idle`, `running`, `success`, `error` or `unavailable`), `is_loading`, `retryable`, `last_synced_at`, `last_error` and `updated_at`. The frontend can poll this endpoint while `is_loading=true`, show the last successful data during a refresh, and offer a retry when `retryable=true`. A successful reload is idempotent: it does not duplicate demo lessons, homework or grades, and it preserves the student's per-homework completion status.
+
 Schedule and homework are class-scoped. Homework completion status is stored per student. Grades are always filtered by the authenticated student's Telegram ID and cannot be requested for another student.
 
 A school profile must reference a school, class and academic year already present in the database. The database is not populated with guessed classes or timetable records. Until an approved school-system integration or a verified import process is connected, these endpoints return only records deliberately loaded into Deylo.
+
+## Local demo data and Telegram bot smoke test
+
+Use a separate local database. The sample school is explicitly named `DEMO — Школа № 12`; the sample class is `9Д`. These are fabricated records and are not an import of real School No. 12 data.
+
+```bash
+# .env for an isolated local run
+APP_ENV=development
+DEYLO_ENABLE_DEMO_TOOLS=true
+ADMIN_ID=<your Telegram ID>
+DATABASE_PATH=data/deylo-demo.db
+
+# Fill the explicit DB with the demo profile and fixtures
+python -m scripts.seed_demo_data --telegram-id <your Telegram ID> --database-path data/deylo-demo.db --confirm
+
+# Start the API and bot against the same DATABASE_PATH
+uvicorn api.app:app --host 127.0.0.1 --port 8000
+python main.py
+```
+
+The seeder adds 20 weekday lessons, five shared class homework items and three private demo grades. Re-run the command to refresh the fixtures. It preserves an existing user's name and personal homework status. It only tags records with `source='demo'`; do not point it at a production database. The API reload endpoint has the same environment gate and additionally requires the configured admin account.
+
+The Telegram bot reads these same records through shared services: `/school`, `/school_schedule`, `/homework`, `/homework_done <id>` and `/grades`. The backend tests also cover the registration, schedule, homework, grades, repeated reload, loading status, authorization and error-response flows.
 
 ## Database and migration safety
 
