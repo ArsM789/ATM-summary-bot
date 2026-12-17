@@ -12,7 +12,9 @@ import os
 from pathlib import Path
 
 from database.database import Database
+from config import BASE_DIR
 from database.demo_seed import seed_demo_school
+from dotenv import load_dotenv
 
 
 async def _run(database_path: Path, telegram_id: int) -> dict:
@@ -25,6 +27,7 @@ async def _run(database_path: Path, telegram_id: int) -> dict:
 
 
 def main() -> int:
+    load_dotenv(BASE_DIR / ".env")
     parser = argparse.ArgumentParser(description="Заполнение локальной БД демонстрационными данными Deylo")
     parser.add_argument("--telegram-id", type=int, required=True, help="Telegram ID тестового пользователя")
     parser.add_argument(
@@ -38,8 +41,11 @@ def main() -> int:
     args = parser.parse_args()
     if not args.confirm:
         parser.error("Для записи укажите --confirm")
-    if os.getenv("APP_ENV", "development").strip().lower() != "development":
+    if os.getenv("APP_ENV", "").strip().lower() != "development":
         parser.error("Демо-заполнитель разрешён только при APP_ENV=development")
+    demo_enabled = os.getenv("DEYLO_ENABLE_DEMO_TOOLS", "").strip().lower()
+    if demo_enabled not in {"1", "true", "yes", "on"}:
+        parser.error("Для заполнения включите DEYLO_ENABLE_DEMO_TOOLS=true")
     if type(args.telegram_id) is not int or not 1 <= args.telegram_id < (1 << 52):
         parser.error("--telegram-id должен быть положительным Telegram ID")
 
