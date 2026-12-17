@@ -99,3 +99,6 @@ Implemented endpoints:
 The bot and Mini App use the same personal-task service. In Telegram, use `/task <title>`, `/tasks`, and `/task_done <id>`. Personal tasks are separate from recurring calendar events and class homework.
 
 Interactive API documentation is available at `/docs`. Do not expose the development server directly to the internet; use HTTPS in production.
+
+
+See [docs/miniapp-api.md](docs/miniapp-api.md) for the Mini App API contract, auth flow and deployment notes.
