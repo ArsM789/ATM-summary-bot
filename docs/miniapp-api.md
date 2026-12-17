@@ -86,7 +86,7 @@ python main.py
 
 The seeder adds 20 weekday lessons, five shared class homework items and three private demo grades. Re-run the command to refresh the fixtures. It preserves an existing user's name and personal homework status. It only tags records with `source='demo'`; do not point it at a production database. The API reload endpoint has the same environment gate and additionally requires the configured admin account.
 
-The Telegram bot reads these same records through shared services: `/school`, `/school_schedule`, `/homework`, `/homework_done <id>` and `/grades`. The backend tests also cover the registration, schedule, homework, grades, repeated reload, loading status, authorization and error-response flows.
+The Telegram bot reads these same records through shared services: `/school`, `/school_schedule`, `/school_week`, `/homework`, `/homework_done <id>` and `/grades`. The backend tests also cover the registration, schedule, homework, grades, repeated reload, loading status, authorization and error-response flows.
 
 ## Database and migration safety
 
