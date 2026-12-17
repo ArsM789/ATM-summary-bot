@@ -78,3 +78,39 @@ python -m unittest discover -s tests -v
 Telegram Bot API не предоставляет idempotency key для `sendMessage`. Поэтому отправка сообщения и фиксация статуса в SQLite не могут быть одной атомарной операцией. Зависшая резервация `pending` закрывается после lease, а повторная отправка для того же вхождения не выполняется автоматически: это снижает риск дубликатов, но в редком случае аварии между отправкой Telegram-сообщения и записью статуса может потребоваться ручная проверка логов.
 
 Проактивное уточнение сейчас поддерживает только разовые события. Перенос задаётся точным форматом `ДД.ММ.ГГГГ ЧЧ:ММ`; неоднозначное или несуществующее локальное время при переходе DST отклоняется.
+
+
+## Mini App API (development)
+
+The FastAPI application runs as a separate process and shares the same SQLite database as the Telegram bot.
+
+```bash
+uvicorn api.app:app --host 127.0.0.1 --port 8000
+```
+
+For production, run behind HTTPS and a reverse proxy. Configure `DATABASE_PATH` to the same persistent SQLite file used by the bot, and set `MINIAPP_ALLOWED_ORIGINS` to the exact comma-separated frontend origins.
+
+Implemented endpoints:
+- `POST /api/v1/auth/telegram` — verify Telegram Mini App `initData` and create an API session.
+- `GET /api/v1/auth/session`, `POST /api/v1/auth/logout`.
+- `GET /api/v1/me`.
+- `GET|POST /api/v1/tasks`, `GET|PATCH|DELETE /api/v1/tasks/{task_id}`.
+
+The bot and Mini App use the same personal-task service. In Telegram, use `/task <title>`, `/tasks`, and `/task_done <id>`. Personal tasks are separate from recurring calendar events and class homework.
+
+Interactive API documentation is available at `/docs`. Do not expose the development server directly to the internet; use HTTPS in production.
+
+For local school-data testing, use a separate database and the explicit demo seeder:
+
+```bash
+export APP_ENV=development
+export DEYLO_ENABLE_DEMO_TOOLS=true
+export ADMIN_ID=<your Telegram ID>
+export DATABASE_PATH=data/deylo-demo.db
+python -m scripts.seed_demo_data --telegram-id <your Telegram ID> --database-path data/deylo-demo.db --confirm
+```
+
+The fake dataset is labeled `DEMO — Школа № 12` / `9Д`, contains timetable, homework and private grades, and can be safely refreshed. The bot commands `/school`, `/school_schedule`, `/school_week`, `/homework`, `/homework_done <id>` and `/grades` read the same backend records. Never run the demo seeder against a production database.
+
+
+See [docs/miniapp-api.md](docs/miniapp-api.md) for the Mini App API contract, auth flow and deployment notes.

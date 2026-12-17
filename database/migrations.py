@@ -16,7 +16,7 @@ import aiosqlite
 
 logger = logging.getLogger(__name__)
 
-LATEST_VERSION = 9
+LATEST_VERSION = 12
 EVENING_TIME = "18:00"  # вечерняя сводка (на завтра) по умолчанию
 
 
@@ -261,7 +261,231 @@ async def _migrate_to_9(conn: aiosqlite.Connection) -> None:
     )
 
 
-_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9}
+
+
+async def _migrate_to_10(conn: aiosqlite.Connection) -> None:
+    """Server-side sessions for authenticated Mini App API requests.
+
+    Bearer tokens are never stored in plaintext; only their SHA-256 digests are persisted.
+    """
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS api_sessions (
+            token_hash  TEXT PRIMARY KEY NOT NULL CHECK (length(token_hash) = 64),
+            telegram_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+            created_at  INTEGER NOT NULL,
+            expires_at  INTEGER NOT NULL,
+            revoked_at  INTEGER,
+            CHECK (expires_at > created_at)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_api_sessions_user_expiry "
+        "ON api_sessions(telegram_id, expires_at)"
+    )
+
+
+
+
+async def _migrate_to_11(conn: aiosqlite.Connection) -> None:
+    """Create the personal-task entity, separate from calendar events and class homework."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS tasks (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id      INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+            title        TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
+            description  TEXT,
+            due_date     TEXT,
+            due_time     TEXT,
+            priority     INTEGER NOT NULL DEFAULT 2 CHECK (priority BETWEEN 1 AND 3),
+            status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','completed','cancelled')),
+            source       TEXT NOT NULL DEFAULT 'bot' CHECK (source IN ('bot','miniapp','ai','homework')),
+            created_at   TEXT NOT NULL,
+            updated_at   TEXT NOT NULL,
+            completed_at TEXT
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_tasks_user_status_due "
+        "ON tasks(user_id, status, due_date, due_time)"
+    )
+
+
+
+
+
+async def _migrate_to_12(conn: aiosqlite.Connection) -> None:
+    """School/class data, shared timetable and homework, personal grades/status."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS schools (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            name        TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 200),
+            city        TEXT,
+            source      TEXT NOT NULL DEFAULT 'manual',
+            external_id TEXT,
+            is_active   INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+            created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE (source, external_id)
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS academic_years (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id  INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+            name       TEXT NOT NULL,
+            starts_on  TEXT NOT NULL,
+            ends_on    TEXT NOT NULL,
+            is_current INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1)),
+            UNIQUE (school_id, name),
+            CHECK (starts_on <= ends_on)
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS classes (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id        INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+            academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+            name             TEXT NOT NULL,
+            grade            INTEGER NOT NULL CHECK (grade BETWEEN 1 AND 11),
+            letter           TEXT NOT NULL,
+            external_id      TEXT,
+            is_active        INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+            UNIQUE (school_id, academic_year_id, grade, letter)
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS student_profiles (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            telegram_id      INTEGER NOT NULL UNIQUE REFERENCES users(telegram_id) ON DELETE CASCADE,
+            school_id        INTEGER NOT NULL REFERENCES schools(id),
+            class_id         INTEGER NOT NULL REFERENCES classes(id),
+            academic_year_id INTEGER NOT NULL REFERENCES academic_years(id),
+            created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS subjects (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id   INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+            name        TEXT NOT NULL,
+            source      TEXT NOT NULL DEFAULT 'manual',
+            external_id TEXT,
+            UNIQUE (school_id, name),
+            UNIQUE (source, external_id)
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS class_timetable_lessons (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            class_id         INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+            academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+            weekday          INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+            lesson_number    INTEGER NOT NULL CHECK (lesson_number BETWEEN 1 AND 20),
+            subject_id       INTEGER NOT NULL REFERENCES subjects(id),
+            starts_at        TEXT,
+            ends_at          TEXT,
+            room             TEXT,
+            valid_from       TEXT,
+            valid_to         TEXT,
+            source           TEXT NOT NULL DEFAULT 'manual',
+            updated_at       TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE (class_id, academic_year_id, weekday, lesson_number, valid_from)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_class_timetable_lookup "
+        "ON class_timetable_lessons(class_id, academic_year_id, weekday, valid_from, valid_to)"
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS homework (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            class_id         INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+            academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+            subject_id       INTEGER NOT NULL REFERENCES subjects(id),
+            assigned_date    TEXT NOT NULL,
+            due_date         TEXT,
+            description      TEXT NOT NULL,
+            source           TEXT NOT NULL DEFAULT 'manual',
+            external_id      TEXT,
+            created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at       TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE (source, external_id)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_homework_class_due "
+        "ON homework(class_id, academic_year_id, due_date, assigned_date)"
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_homework_status (
+            homework_id INTEGER NOT NULL REFERENCES homework(id) ON DELETE CASCADE,
+            telegram_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+            status      TEXT NOT NULL DEFAULT 'pending'
+                        CHECK (status IN ('pending', 'completed')),
+            updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY (homework_id, telegram_id)
+        )
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS grades (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            telegram_id     INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+            subject_id      INTEGER NOT NULL REFERENCES subjects(id),
+            value           TEXT NOT NULL CHECK (length(trim(value)) BETWEEN 1 AND 20),
+            grade_date      TEXT NOT NULL,
+            assessment_type TEXT,
+            comment         TEXT,
+            source          TEXT NOT NULL DEFAULT 'manual',
+            external_id     TEXT,
+            created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE (source, external_id)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_grades_user_date "
+        "ON grades(telegram_id, grade_date DESC, id DESC)"
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS data_sync_status (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            provider       TEXT NOT NULL,
+            entity_type    TEXT NOT NULL,
+            entity_key     TEXT NOT NULL,
+            status         TEXT NOT NULL CHECK (status IN ('idle','running','success','error','unavailable')),
+            last_synced_at TEXT,
+            next_sync_at   TEXT,
+            last_error     TEXT,
+            updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE (provider, entity_type, entity_key)
+        )
+        """
+    )
+
+
+_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9, 10: _migrate_to_10, 11: _migrate_to_11, 12: _migrate_to_12}
 
 
 def _backup_sync(path: Path, version: int) -> Path:
@@ -279,21 +503,31 @@ def _backup_sync(path: Path, version: int) -> Path:
 
 
 async def run_migrations(conn: aiosqlite.Connection, path: Path, had_data: bool) -> None:
-    cursor = await conn.execute("PRAGMA user_version")
-    current = (await cursor.fetchone())[0]
-    if current >= LATEST_VERSION:
-        return
-    if had_data and current >= 1:
-        backup = await asyncio.to_thread(_backup_sync, path, current)
-        logger.info("Копия БД перед миграцией: %s", backup)
-    for version in range(max(current, 1) + 1, LATEST_VERSION + 1):
-        logger.info("Применяю миграцию БД до версии %d", version)
-        await conn.commit()
-        await conn.execute("BEGIN")
-        try:
+    """Apply pending migrations under one SQLite write lock.
+
+    The bot and FastAPI process share one database file. BEGIN IMMEDIATE serializes
+    startup migrations across processes; the version is read only after acquiring
+    the lock, so the second process observes the version committed by the first.
+    All pending DDL is atomic as one upgrade.
+    """
+    try:
+        await conn.execute("BEGIN IMMEDIATE")
+        cursor = await conn.execute("PRAGMA user_version")
+        current = (await cursor.fetchone())[0]
+        if current >= LATEST_VERSION:
+            await conn.commit()
+            return
+
+        if had_data and current >= 1:
+            backup = await asyncio.to_thread(_backup_sync, path, current)
+            logger.info("Копия БД перед миграцией: %s", backup)
+
+        for version in range(max(current, 1) + 1, LATEST_VERSION + 1):
+            logger.info("Применяю миграцию БД до версии %d", version)
             await _MIGRATIONS[version](conn)
             await conn.execute(f"PRAGMA user_version={version}")
-            await conn.commit()
-        except BaseException:
-            await conn.rollback()
-            raise
+
+        await conn.commit()
+    except BaseException:
+        await conn.rollback()
+        raise

@@ -16,6 +16,7 @@ from bot.handlers.lessons import show_overview
 from bot.handlers.settings import show_settings
 from bot.handlers.start import hub_text
 from bot.handlers.summary import show_summary
+from bot.handlers.tasks import send_task_list, create_personal_task, complete_personal_task
 from bot.helpers import reply
 from bot.keyboards.nav import hub_keyboard, tour_keyboard
 from bot.texts import TOUR_PAGES
@@ -23,7 +24,8 @@ from bot.ui import ui
 from config import Settings
 from database.models import User
 from database.repositories import ScheduleRepository, UserEventRepository, WeeklyScheduleRepository
-from services.intents import Intent, detect_intent, normalize
+from services.intents import Intent, detect_intent, extract_task_id, extract_task_title, normalize
+from services.task_service import TaskService
 from services.summary_service import SummaryService
 from utils.helpers import InFlightGuard
 from services.seasonal import (
@@ -60,7 +62,7 @@ async def stale_callback(callback: CallbackQuery) -> None:
 @router.message(F.chat.type == ChatType.PRIVATE, F.text, StateFilter(None))
 async def natural_text(message: Message, user: User, state: FSMContext, settings: Settings,
                        summaries: SummaryService, guard: InFlightGuard, weekly: WeeklyScheduleRepository,
-                       schedules: ScheduleRepository, user_events: UserEventRepository) -> None:
+                       schedules: ScheduleRepository, user_events: UserEventRepository, tasks: TaskService) -> None:
     intent = detect_intent(message.text or "")
     reaction = _reaction_for_message(message.text or "", intent)
     if reaction:
@@ -77,6 +79,20 @@ async def natural_text(message: Message, user: User, state: FSMContext, settings
         await reply(message, result.text, reply_markup=hub_keyboard(), fresh=True)
     elif intent is Intent.LESSONS:
         await show_overview(message, user, weekly, fresh=True)
+    elif intent is Intent.TASK_LIST:
+        await send_task_list(message, user.telegram_id, tasks)
+    elif intent is Intent.TASK_CREATE:
+        title = extract_task_title(message.text or "")
+        if not title:
+            await reply(message, "Как назвать задачу? Напиши, например: «добавь задачу подготовить доклад».", reply_markup=hub_keyboard(), fresh=True)
+        else:
+            await create_personal_task(message, user.telegram_id, tasks, title, source="ai")
+    elif intent is Intent.TASK_COMPLETE:
+        task_id = extract_task_id(message.text or "")
+        if task_id is None:
+            await reply(message, "Не нашёл номер задачи. Пример: «отметь задачу 12 выполненной».", reply_markup=hub_keyboard(), fresh=True)
+        else:
+            await complete_personal_task(message, user.telegram_id, tasks, task_id)
     elif intent is Intent.EVENTS:
         await show_events_menu(message, user, user_events, settings, fresh=True)
     elif intent is Intent.SETTINGS:
