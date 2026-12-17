@@ -58,6 +58,25 @@ def format_schedule(target_date: date, lessons: list[TimetableLesson]) -> str:
     return "\n".join(lines)
 
 
+def format_school_week(
+    days: list[tuple[date, list[TimetableLesson]]]
+) -> str:
+    lines = ["📅 <b>Школьное расписание на неделю</b>"]
+    for target_date, lessons in days:
+        day_name = WEEKDAYS[target_date.weekday()].capitalize()
+        lines.append(f"\n<b>{day_name}, {target_date:%d.%m}</b>")
+        if not lessons:
+            lines.append("Уроков нет.")
+            continue
+        for lesson in lessons:
+            time_range = f"{lesson.starts_at or '—'}–{lesson.ends_at or '—'}"
+            room = f" · каб. {esc(lesson.room)}" if lesson.room else ""
+            lines.append(
+                f"{lesson.lesson_number}. {esc(lesson.subject)} — {time_range}{room}"
+            )
+    return "\\n".join(lines)
+
+
 def format_homework(items: list[HomeworkItem]) -> str:
     lines = ["📚 <b>Домашние задания</b>\n"]
     if not items:
@@ -114,6 +133,25 @@ async def show_school_schedule(
         await reply(message, "Сначала выбери школу и класс в регистрации.", fresh=True, reply_markup=hub_keyboard())
         return
     await reply(message, format_schedule(target_date, lessons), fresh=True, reply_markup=hub_keyboard())
+
+
+@router.message(Command("school_week"))
+async def show_school_week(
+    message: Message, user: User, school_schedule: ScheduleService
+) -> None:
+    start_date = now_in(user.timezone).date()
+    try:
+        days = await school_schedule.get_week(user.telegram_id, start_date)
+    except StudentProfileRequired:
+        await reply(
+            message,
+            "Сначала выбери школу и класс в регистрации.",
+            fresh=True, reply_markup=hub_keyboard(),
+        )
+        return
+    await reply(
+        message, format_school_week(days), fresh=True, reply_markup=hub_keyboard()
+    )
 
 
 @router.message(Command("homework"))
