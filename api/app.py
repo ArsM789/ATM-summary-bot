@@ -8,14 +8,18 @@ Both processes use the same DATABASE_PATH and the same repositories/services.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import auth, users
+from api.routes import auth, tasks, users
 from config import load_settings
 from database.auth_sessions import AuthSessionRepository
 from database.database import Database
 from database.repositories import UserRepository
+from database.task_repository import TaskRepository
+from services.task_service import TaskService
 
 
 def create_app() -> FastAPI:
@@ -28,6 +32,7 @@ def create_app() -> FastAPI:
         app.state.database = db
         app.state.users = UserRepository(db, settings)
         app.state.auth_sessions = AuthSessionRepository(db)
+        app.state.tasks = TaskService(TaskRepository(db))
         try:
             yield
         finally:
@@ -39,8 +44,21 @@ def create_app() -> FastAPI:
         description="Shared backend API for Deylo Telegram interfaces.",
         lifespan=lifespan,
     )
+    allowed_origins = [
+        origin.strip()
+        for origin in os.getenv("MINIAPP_ALLOWED_ORIGINS", "https://arsm789.github.io").split(",")
+        if origin.strip()
+    ]
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
     application.include_router(auth.router, prefix="/api/v1")
     application.include_router(users.router, prefix="/api/v1")
+    application.include_router(tasks.router, prefix="/api/v1")
 
     @application.get("/health", tags=["system"])
     async def health() -> dict[str, str]:
