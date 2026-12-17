@@ -44,7 +44,7 @@ def validate_telegram_init_data(
     """Verify Telegram's HMAC-SHA-256 signature and return the trusted user.
 
     Uses only the Python standard library. The HMAC key derivation follows Telegram's
-    Mini Apps documentation: HMAC_SHA256(key="WebAppData", message=bot_token).
+    Mini Apps documentation: HMAC_SHA256(key=bot_token, message="WebAppData").
     """
     if not isinstance(init_data, str) or not init_data or len(init_data) > MAX_INIT_DATA_LENGTH:
         raise TelegramInitDataError("Некорректный размер initData")

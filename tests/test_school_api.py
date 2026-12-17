@@ -122,6 +122,13 @@ class SchoolApiTests(unittest.TestCase):
                    VALUES (1, 10, 1, 1, '2026-12-17', '2026-12-19', 'Решить упражнения 1–5', 'manual'),
                           (2, 11, 1, 2, '2026-12-17', '2026-12-19', 'Подготовить формулы', 'manual')"""
             )
+            for telegram_id in (10101, 20202, 30303):
+                await db.execute(
+                    """INSERT INTO users
+                       (telegram_id, name, city, latitude, longitude, timezone)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (telegram_id, f"Student {telegram_id}", "Казань", 55.79, 49.12, "Europe/Moscow"),
+                )
             await db.execute(
                 """INSERT INTO grades
                    (id, telegram_id, subject_id, value, grade_date, assessment_type, source)
