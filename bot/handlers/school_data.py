@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import Command
 from aiogram.types import Message
@@ -26,7 +26,7 @@ from utils.formatting import esc
 
 
 router = Router(name="school_data")
-router.message.filter(lambda message: message.chat.type == ChatType.PRIVATE)
+router.message.filter(F.chat.type == ChatType.PRIVATE)
 
 
 def format_profile(profile: StudentProfile) -> str:
@@ -35,7 +35,7 @@ def format_profile(profile: StudentProfile) -> str:
         f"<b>{esc(profile.school_name)}</b>\n"
         f"Класс: {esc(profile.class_name)}\n"
         f"Учебный год: {esc(profile.academic_year_name)}\n\n"
-        "<i>Данные могут быть демонстрационными, если активирован demo-режим.</i>"
+        "<i>Это школьный профиль, используемый для расписания и домашних заданий.</i>"
     )
 
 
