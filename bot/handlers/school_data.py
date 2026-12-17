@@ -97,7 +97,7 @@ async def show_school_profile(
         await reply(
             message,
             "Школьный профиль ещё не настроен. Сначала выбери школу и класс в Mini App.",
-            fresh=True,
+            fresh=True, reply_markup=hub_keyboard(),
         )
         return
     await reply(message, format_profile(profile), fresh=True, reply_markup=hub_keyboard())
@@ -111,9 +111,9 @@ async def show_school_schedule(
     try:
         lessons = await school_schedule.get_day(user.telegram_id, target_date)
     except StudentProfileRequired:
-        await reply(message, "Сначала выбери школу и класс в регистрации.", fresh=True)
+        await reply(message, "Сначала выбери школу и класс в регистрации.", fresh=True, reply_markup=hub_keyboard())
         return
-    await reply(message, format_schedule(target_date, lessons), fresh=True)
+    await reply(message, format_schedule(target_date, lessons), fresh=True, reply_markup=hub_keyboard())
 
 
 @router.message(Command("homework"))
@@ -123,9 +123,9 @@ async def show_school_homework(
     try:
         items = await school_homework.list_for_student(user.telegram_id, limit=20)
     except StudentProfileRequired:
-        await reply(message, "Сначала выбери школу и класс в регистрации.", fresh=True)
+        await reply(message, "Сначала выбери школу и класс в регистрации.", fresh=True, reply_markup=hub_keyboard())
         return
-    await reply(message, format_homework(items), fresh=True)
+    await reply(message, format_homework(items), fresh=True, reply_markup=hub_keyboard())
 
 
 @router.message(Command("homework_done"))
@@ -134,20 +134,20 @@ async def complete_school_homework(
 ) -> None:
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2 or not parts[1].isdigit():
-        await reply(message, "Укажи номер задания: <code>/homework_done 12</code>.", fresh=True)
+        await reply(message, "Укажи номер задания: <code>/homework_done 12</code>.", fresh=True, reply_markup=hub_keyboard())
         return
     try:
         item = await school_homework.set_status(user.telegram_id, int(parts[1]), "completed")
     except StudentProfileRequired:
-        await reply(message, "Сначала выбери школу и класс в регистрации.", fresh=True)
+        await reply(message, "Сначала выбери школу и класс в регистрации.", fresh=True, reply_markup=hub_keyboard())
         return
     except ValueError:
-        await reply(message, "Не удалось изменить статус задания.", fresh=True)
+        await reply(message, "Не удалось изменить статус задания.", fresh=True, reply_markup=hub_keyboard())
         return
     if item is None:
-        await reply(message, "Домашнее задание не найдено в твоём классе.", fresh=True)
+        await reply(message, "Домашнее задание не найдено в твоём классе.", fresh=True, reply_markup=hub_keyboard())
         return
-    await reply(message, f"✅ Задание <b>#{item.id}</b> отмечено выполненным.", fresh=True)
+    await reply(message, f"✅ Задание <b>#{item.id}</b> отмечено выполненным.", fresh=True, reply_markup=hub_keyboard())
 
 
 @router.message(Command("grades"))
@@ -155,4 +155,4 @@ async def show_school_grades(
     message: Message, user: User, school_grades: GradeService
 ) -> None:
     items = await school_grades.list_for_student(user.telegram_id, limit=20)
-    await reply(message, format_grades(items), fresh=True)
+    await reply(message, format_grades(items), fresh=True, reply_markup=hub_keyboard())
