@@ -103,10 +103,10 @@ Interactive API documentation is available at `/docs`. Do not expose the develop
 For local school-data testing, use a separate database and the explicit demo seeder:
 
 ```bash
-APP_ENV=development
-DEYLO_ENABLE_DEMO_TOOLS=true
-ADMIN_ID=<your Telegram ID>
-DATABASE_PATH=data/deylo-demo.db
+export APP_ENV=development
+export DEYLO_ENABLE_DEMO_TOOLS=true
+export ADMIN_ID=<your Telegram ID>
+export DATABASE_PATH=data/deylo-demo.db
 python -m scripts.seed_demo_data --telegram-id <your Telegram ID> --database-path data/deylo-demo.db --confirm
 ```
 
