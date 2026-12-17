@@ -74,7 +74,7 @@ def format_school_week(
             lines.append(
                 f"{lesson.lesson_number}. {esc(lesson.subject)} — {time_range}{room}"
             )
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def format_homework(items: list[HomeworkItem]) -> str:
