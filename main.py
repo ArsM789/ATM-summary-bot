@@ -52,6 +52,7 @@ COMMANDS = [
     BotCommand(command="tasks", description="Мои личные задачи"),
     BotCommand(command="school", description="Мой школьный профиль"),
     BotCommand(command="school_schedule", description="Расписание уроков на сегодня"),
+    BotCommand(command="school_week", description="Расписание уроков на неделю"),
     BotCommand(command="homework", description="Домашние задания класса"),
     BotCommand(command="homework_done", description="Отметить домашнее задание выполненным"),
     BotCommand(command="grades", description="Мои оценки"),
