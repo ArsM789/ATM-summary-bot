@@ -16,7 +16,7 @@ import aiosqlite
 
 logger = logging.getLogger(__name__)
 
-LATEST_VERSION = 9
+LATEST_VERSION = 10
 EVENING_TIME = "18:00"  # вечерняя сводка (на завтра) по умолчанию
 
 
@@ -261,7 +261,32 @@ async def _migrate_to_9(conn: aiosqlite.Connection) -> None:
     )
 
 
-_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9}
+
+
+async def _migrate_to_10(conn: aiosqlite.Connection) -> None:
+    """Server-side sessions for authenticated Mini App API requests.
+
+    Bearer tokens are never stored in plaintext; only their SHA-256 digests are persisted.
+    """
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS api_sessions (
+            token_hash  TEXT PRIMARY KEY NOT NULL CHECK (length(token_hash) = 64),
+            telegram_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+            created_at  INTEGER NOT NULL,
+            expires_at  INTEGER NOT NULL,
+            revoked_at  INTEGER,
+            CHECK (expires_at > created_at)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_api_sessions_user_expiry "
+        "ON api_sessions(telegram_id, expires_at)"
+    )
+
+
+_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9, 10: _migrate_to_10}
 
 
 def _backup_sync(path: Path, version: int) -> Path:
