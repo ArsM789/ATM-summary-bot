@@ -11,6 +11,9 @@ on:
       - "services/**"
       - "bot/handlers/**"
       - "tests/test_api_auth.py"
+      - "tests/test_api_errors.py"
+      - "tests/test_demo_seed.py"
+      - "tests/test_school_sync_api.py"
       - "tests/test_auth_sessions.py"
       - "tests/test_database.py"
       - "tests/test_migration_locking.py"
@@ -40,12 +43,15 @@ jobs:
         run: |
           python -m unittest -v \
             tests.test_api_auth \
+            tests.test_api_errors \
+            tests.test_demo_seed \
             tests.test_auth_sessions \
             tests.test_database \
             tests.test_migration_locking \
             tests.test_natural_input \
             tests.test_school_api \
             tests.test_school_services \
+            tests.test_school_sync_api \
             tests.test_task_service \
             tests.test_telegram_webapp_auth \
             tests.test_wiring
