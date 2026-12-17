@@ -75,3 +75,101 @@ class TaskListResponse(BaseModel):
     items: list[TaskResponse]
     limit: int
     offset: int
+
+
+
+class SchoolResponse(BaseModel):
+    id: int
+    name: str
+    city: str | None
+
+
+class SchoolClassResponse(BaseModel):
+    id: int
+    school_id: int
+    name: str
+    grade: int
+    letter: str
+    academic_year_id: int
+    academic_year_name: str
+
+
+class RegistrationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    school_id: int = Field(gt=0)
+    class_id: int = Field(gt=0)
+    academic_year_id: int = Field(gt=0)
+
+
+class StudentProfileResponse(BaseModel):
+    school_id: int
+    school_name: str
+    class_id: int
+    class_name: str
+    grade: int
+    letter: str
+    academic_year_id: int
+    academic_year_name: str
+
+
+class RegistrationStatusResponse(BaseModel):
+    registered: bool
+    profile: StudentProfileResponse | None = None
+
+
+class ScheduleLessonResponse(BaseModel):
+    id: int
+    lesson_date: str
+    weekday: int
+    lesson_number: int
+    subject: str
+    starts_at: str | None
+    ends_at: str | None
+    room: str | None
+
+
+class ScheduleDayResponse(BaseModel):
+    date: str
+    lessons: list[ScheduleLessonResponse]
+
+
+class ScheduleWeekResponse(BaseModel):
+    days: list[ScheduleDayResponse]
+
+
+class HomeworkResponse(BaseModel):
+    id: int
+    subject: str
+    assigned_date: str
+    due_date: str | None
+    description: str
+    status: str
+    updated_at: str | None
+
+
+class HomeworkListResponse(BaseModel):
+    items: list[HomeworkResponse]
+    limit: int
+    offset: int
+
+
+class HomeworkStatusRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: str = Field(pattern=r"^(pending|completed)$")
+
+
+class GradeResponse(BaseModel):
+    id: int
+    subject: str
+    value: str
+    grade_date: str
+    assessment_type: str | None
+    comment: str | None
+
+
+class GradeListResponse(BaseModel):
+    items: list[GradeResponse]
+    limit: int
+    offset: int

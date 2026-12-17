@@ -13,13 +13,16 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import auth, tasks, users
+from api.routes import auth, school, tasks, users
 from config import Settings, load_settings
 from database.auth_sessions import AuthSessionRepository
 from database.database import Database
 from database.repositories import UserRepository
 from database.task_repository import TaskRepository
+from database.school_repository import SchoolDataRepository
 from services.task_service import TaskService
+from services.registration_service import RegistrationService
+from services.school_services import SchoolDataService, ScheduleService, HomeworkService, GradeService
 
 
 def create_app(settings_override: Settings | None = None) -> FastAPI:
@@ -33,6 +36,12 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         app.state.users = UserRepository(db, settings)
         app.state.auth_sessions = AuthSessionRepository(db)
         app.state.tasks = TaskService(TaskRepository(db))
+        school_repository = SchoolDataRepository(db)
+        app.state.school_data = SchoolDataService(school_repository)
+        app.state.registration = RegistrationService(school_repository)
+        app.state.schedule = ScheduleService(school_repository)
+        app.state.homework = HomeworkService(school_repository)
+        app.state.grades = GradeService(school_repository)
         try:
             yield
         finally:
@@ -59,6 +68,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(auth.router, prefix="/api/v1")
     application.include_router(users.router, prefix="/api/v1")
     application.include_router(tasks.router, prefix="/api/v1")
+    application.include_router(school.router, prefix="/api/v1")
 
     @application.get("/health", tags=["system"])
     async def health() -> dict[str, str]:
