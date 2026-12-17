@@ -110,6 +110,10 @@ async def seed_demo_school(db: Database, telegram_id: int) -> dict[str, int | st
             school_id = int((await cursor.fetchone())["id"])
 
             await conn.execute(
+                "UPDATE academic_years SET is_current = 0 WHERE school_id = ?",
+                (school_id,),
+            )
+            await conn.execute(
                 """
                 INSERT INTO academic_years
                     (school_id, name, starts_on, ends_on, is_current)
