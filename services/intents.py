@@ -18,6 +18,9 @@ class Intent(str, Enum):
     HOME = "home"
     CANCEL = "cancel"
     ADD_EVENT = "add_event"
+    TASK_CREATE = "task_create"
+    TASK_LIST = "task_list"
+    TASK_COMPLETE = "task_complete"
     NEW_YEAR = "new_year"
 
 
@@ -87,6 +90,33 @@ def _has_any_marker(text: str, markers: tuple[str, ...]) -> bool:
             return True
     return False
 
+
+
+TASK_LIST_PHRASES = ("мои задачи", "список задач", "покажи задачи", "покажи мои задачи", "задачи")
+_TASK_CREATE_RE = re.compile(
+    r"^(?:пожалуйста\s+)?(?:добавь|добавить|создай|создать|запиши|записать)\s+"
+    r"(?:мне\s+)?(?:новую\s+)?задач[уи]\b",
+    flags=re.UNICODE,
+)
+_TASK_COMPLETE_RE = re.compile(
+    r"\b(?:отметь|заверши|закрой)\s+(?:мне\s+)?задач[уе]\s*#?(\d+)\b",
+    flags=re.UNICODE,
+)
+
+
+def extract_task_title(text: str) -> str:
+    """Extract a personal-task title from a simple natural-language creation phrase."""
+    original = (text or "").strip()
+    normalized = original.lower().replace("ё", "е")
+    match = _TASK_CREATE_RE.match(normalized)
+    return normalized[match.end():].strip(" \t:—-") if match else original
+
+
+def extract_task_id(text: str) -> int | None:
+    match = _TASK_COMPLETE_RE.search(normalize(text))
+    return int(match.group(1)) if match else None
+
+
 def detect_intent(text: str) -> Intent | None:
     """Определяет раздел по естественной фразе. Короткие «да/нет» без контекста не маршрутизируются."""
     value = normalize(text)
@@ -101,7 +131,15 @@ def detect_intent(text: str) -> Intent | None:
     ):
         return Intent.HELP
 
-    # Команды создания события имеют приоритет над словами «задача», «урок» и т. п.
+    # Explicit personal-task phrases are separate from recurring calendar events.
+    if _has_any_phrase(value, TASK_LIST_PHRASES):
+        return Intent.TASK_LIST
+    if _TASK_COMPLETE_RE.search(value):
+        return Intent.TASK_COMPLETE
+    if _TASK_CREATE_RE.match(value):
+        return Intent.TASK_CREATE
+
+    # Calendar event creation keeps its existing behavior.
     if any(value.startswith(verb) for verb in _ADD_VERBS) and len(value.split()) >= 2:
         return Intent.ADD_EVENT
     if _has_any_phrase(value, NEW_YEAR_PHRASES):

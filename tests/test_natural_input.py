@@ -7,7 +7,7 @@ from datetime import date
 import _shims  # noqa: F401
 
 from database.models import mask_to_weekdays
-from services.intents import Intent, detect_intent, is_cancel, normalize
+from services.intents import Intent, detect_intent, extract_task_id, extract_task_title, is_cancel, normalize
 from services.task_checkin.parser import CheckinIntent, parse_checkin
 from services.quick_event import apply_quick_to_draft, parse_quick_event
 
@@ -22,7 +22,10 @@ class IntentTests(unittest.TestCase):
             Intent.CLOTHING: ["Что надеть?", "во что одеться", "как лучше одеться", "что мне надеть"],
             Intent.WEATHER_AND_CLOTHING: ["какая погода и что надеть", "погода и одежда на завтра"],
             Intent.LESSONS: ["расписание", "Покажи расписание", "какие уроки", "уроки на завтра"],
-            Intent.EVENTS: ["мои события", "события", "задачи", "мои задачи", "напоминания"],
+            Intent.EVENTS: ["мои события", "события", "напоминания"],
+            Intent.TASK_LIST: ["задачи", "мои задачи", "список задач", "покажи мои задачи"],
+            Intent.TASK_CREATE: ["добавь задачу подготовить доклад", "создай новую задачу", "запиши мне задачу купить тетрадь"],
+            Intent.TASK_COMPLETE: ["отметь задачу 12 выполненной", "заверши задачу #5", "закрой задачу 7"],
             Intent.SETTINGS: ["настройки", "часовой пояс", "поменять город"],
             Intent.FEEDBACK: ["у меня ошибка", "хочу оставить отзыв", "баг", "бот не работает"],
             Intent.HELP: ["помощь", "как пользоваться", "что ты умеешь", "help"],
@@ -42,6 +45,21 @@ class IntentTests(unittest.TestCase):
         self.assertFalse(is_cancel("отмена урока"))                      # только отдельное слово, а не фраза
         for phrase in ("снегурочка", "ветеринар", "одежда магазина"):
             self.assertIsNone(detect_intent(phrase), phrase)
+
+
+class PersonalTaskIntentTests(unittest.TestCase):
+    def test_extract_task_title_preserves_original_case(self):
+        self.assertEqual(
+            extract_task_title("Добавь мне задачу: Подготовить доклад по IELTS"),
+            "Подготовить доклад по IELTS",
+        )
+        self.assertEqual(extract_task_title("создай новую задачу купить тетрадь"), "купить тетрадь")
+        self.assertEqual(extract_task_title("обычный текст"), "обычный текст")
+
+    def test_extract_task_id(self):
+        self.assertEqual(extract_task_id("Отметь задачу 12 выполненной"), 12)
+        self.assertEqual(extract_task_id("заверши задачу #5"), 5)
+        self.assertIsNone(extract_task_id("отметь задачу выполненной"))
 
 
 class CheckinNaturalReplyTests(unittest.TestCase):

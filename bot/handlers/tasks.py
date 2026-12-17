@@ -25,9 +25,8 @@ def _task_line(task) -> str:
     return f"• <b>{esc(task.title)}</b>{due} · приоритет: {priority} · <code>#{task.id}</code>"
 
 
-@router.message(Command("tasks"))
-async def list_tasks(message: Message, user: User, tasks: TaskService) -> None:
-    items = await tasks.list_for_user(user.telegram_id, status="pending", limit=30)
+async def send_task_list(message: Message, user_id: int, tasks: TaskService) -> None:
+    items = await tasks.list_for_user(user_id, status="pending", limit=30)
     if not items:
         await message.answer(
             "📌 <b>Личные задачи</b>\n\nПока нет активных задач.\n"
@@ -41,14 +40,35 @@ async def list_tasks(message: Message, user: User, tasks: TaskService) -> None:
     await message.answer("\n".join(lines))
 
 
+async def create_personal_task(
+    message: Message, user_id: int, tasks: TaskService, title: str, *, source: str
+) -> None:
+    task = await tasks.create(user_id, title=title, source=source)
+    await message.answer(f"✅ Добавил задачу: <b>{esc(task.title)}</b> · <code>#{task.id}</code>")
+
+
+async def complete_personal_task(
+    message: Message, user_id: int, tasks: TaskService, task_id: int
+) -> None:
+    task = await tasks.update(user_id, task_id, {"status": "completed"})
+    if task is None:
+        await message.answer("Задача не найдена.")
+        return
+    await message.answer(f"✅ Задача «{esc(task.title)}» выполнена.")
+
+
+@router.message(Command("tasks"))
+async def list_tasks(message: Message, user: User, tasks: TaskService) -> None:
+    await send_task_list(message, user.telegram_id, tasks)
+
+
 @router.message(Command("task"))
 async def create_task(message: Message, user: User, tasks: TaskService) -> None:
     title = (message.text or "").partition(" ")[2].strip()
     if not title:
         await message.answer("Напиши название после команды: <code>/task Подготовить доклад</code>")
         return
-    task = await tasks.create(user.telegram_id, title=title, source="bot")
-    await message.answer(f"✅ Добавил задачу: <b>{esc(task.title)}</b> · <code>#{task.id}</code>")
+    await create_personal_task(message, user.telegram_id, tasks, title, source="bot")
 
 
 @router.message(Command("task_done"))
@@ -57,8 +77,4 @@ async def complete_task(message: Message, user: User, tasks: TaskService) -> Non
     if not raw_id.isascii() or not raw_id.isdigit():
         await message.answer("Укажи ID задачи: <code>/task_done 12</code>")
         return
-    task = await tasks.update(user.telegram_id, int(raw_id), {"status": "completed"})
-    if task is None:
-        await message.answer("Задача не найдена.")
-        return
-    await message.answer(f"✅ Задача «{esc(task.title)}» выполнена.")
+    await complete_personal_task(message, user.telegram_id, tasks, int(raw_id))
