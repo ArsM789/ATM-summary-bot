@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import os
+import uuid
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import auth, school, tasks, users
+from api.routes import auth, school, sync, tasks, users
+from api.errors import install_error_handlers
 from config import Settings, load_settings
 from database.auth_sessions import AuthSessionRepository
 from database.database import Database
@@ -69,10 +71,21 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(users.router, prefix="/api/v1")
     application.include_router(tasks.router, prefix="/api/v1")
     application.include_router(school.router, prefix="/api/v1")
+    application.include_router(sync.router, prefix="/api/v1")
+
+    @application.middleware("http")
+    async def attach_request_id(request, call_next):
+        request.state.request_id = uuid.uuid4().hex
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        return response
+
+    install_error_handlers(application)
 
     @application.get("/health", tags=["system"])
-    async def health() -> dict[str, str]:
-        return {"status": "ok"}
+    async def health(request) -> dict[str, str]:
+        await request.app.state.database.fetchone("SELECT 1")
+        return {"status": "ok", "database": "ok"}
 
     return application
 
