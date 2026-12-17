@@ -12,6 +12,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from bot.helpers import reply
+from bot.keyboards.nav import hub_keyboard
 from database.models import User
 from database.school_models import GradeItem, HomeworkItem, StudentProfile, TimetableLesson
 from services.registration_service import RegistrationService
@@ -99,7 +100,7 @@ async def show_school_profile(
             fresh=True,
         )
         return
-    await reply(message, format_profile(profile), fresh=True)
+    await reply(message, format_profile(profile), fresh=True, reply_markup=hub_keyboard())
 
 
 @router.message(Command("school_schedule"))
