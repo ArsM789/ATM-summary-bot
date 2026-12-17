@@ -45,7 +45,7 @@ class ApiErrorHandlingTests(unittest.TestCase):
         async def raise_database_busy():
             raise sqlite3.OperationalError("database is locked")
 
-        self.client = TestClient(app)
+        self.client = TestClient(app, raise_server_exceptions=False)
         self.client.__enter__()
 
     def tearDown(self):
