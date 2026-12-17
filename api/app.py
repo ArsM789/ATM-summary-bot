@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 import os
 import uuid
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.routes import auth, school, sync, tasks, users
@@ -83,7 +83,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     install_error_handlers(application)
 
     @application.get("/health", tags=["system"])
-    async def health(request) -> dict[str, str]:
+    async def health(request: Request) -> dict[str, str]:
         await request.app.state.database.fetchone("SELECT 1")
         return {"status": "ok", "database": "ok"}
 
