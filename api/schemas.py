@@ -41,8 +41,8 @@ class TaskCreateRequest(BaseModel):
 
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2_000)
-    due_date: str | None = Field(default=None, pattern=r"^\\d{4}-\\d{2}-\\d{2}$")
-    due_time: str | None = Field(default=None, pattern=r"^([01]\\d|2[0-3]):[0-5]\\d$")
+    due_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    due_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     priority: int = Field(default=2, ge=1, le=3)
 
 
@@ -51,8 +51,8 @@ class TaskPatchRequest(BaseModel):
 
     title: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, max_length=2_000)
-    due_date: str | None = Field(default=None, pattern=r"^\\d{4}-\\d{2}-\\d{2}$")
-    due_time: str | None = Field(default=None, pattern=r"^([01]\\d|2[0-3]):[0-5]\\d$")
+    due_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    due_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     priority: int | None = Field(default=None, ge=1, le=3)
     status: str | None = Field(default=None, pattern=r"^(pending|completed|cancelled)$")
 
