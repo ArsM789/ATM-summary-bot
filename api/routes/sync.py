@@ -1,6 +1,8 @@
 """Data-sync state and guarded demo reload endpoint."""
 from __future__ import annotations
 
+import aiosqlite
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
@@ -31,15 +33,25 @@ async def get_sync_status(
     request: Request,
     session: AuthenticatedSession = Depends(get_authenticated_session),
 ) -> SyncStatusResponse:
-    rows = await request.app.state.database.fetchall(
-        """
-        SELECT provider, entity_type, status, last_synced_at, last_error, updated_at
-        FROM data_sync_status
-        WHERE entity_key = ?
-        ORDER BY updated_at DESC
-        """,
-        (f"user:{session.user.telegram_id}",),
-    )
+    # Use a second read connection. Database intentionally serializes its shared
+    # connection with an asyncio lock; a separate WAL reader can still see the last
+    # committed "running" state while an importer holds the main write transaction.
+    read_db = await aiosqlite.connect(request.app.state.settings.database_path)
+    read_db.row_factory = aiosqlite.Row
+    try:
+        await read_db.execute("PRAGMA busy_timeout=1000")
+        cursor = await read_db.execute(
+            """
+            SELECT provider, entity_type, status, last_synced_at, last_error, updated_at
+            FROM data_sync_status
+            WHERE entity_key = ?
+            ORDER BY updated_at DESC
+            """,
+            (f"user:{session.user.telegram_id}",),
+        )
+        rows = await cursor.fetchall()
+    finally:
+        await read_db.close()
     by_type = {}
     for row in rows:
         by_type.setdefault(row["entity_type"], row)
