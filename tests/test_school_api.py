@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from config import Settings
+from database.database import Database
 
 
 BOT_TOKEN = "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi"
@@ -61,15 +62,14 @@ class SchoolApiTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         settings = make_settings(Path(self.temp_dir.name) / "school-api.db")
+        self._run(self._seed_school_data(settings.database_path))
         self.client = TestClient(create_app(settings))
         self.client.__enter__()
-        self.db = self.client.app.state.database
         self.tokens = {
             10101: self._login(10101),
             20202: self._login(20202),
             30303: self._login(30303),
         }
-        self._seed_school_data()
         self._register(10101, 10)
         self._register(20202, 10)
         self._register(30303, 11)
@@ -89,42 +89,47 @@ class SchoolApiTests(unittest.TestCase):
     def _headers(self, telegram_id: int) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.tokens[telegram_id]}"}
 
-    def _seed_school_data(self) -> None:
-        self._run(self.db.execute(
-            "INSERT INTO schools (id, name, city, source) VALUES (1, 'Школа №12', 'Казань', 'manual')"
-        ))
-        self._run(self.db.execute(
-            """INSERT INTO academic_years
-               (id, school_id, name, starts_on, ends_on, is_current)
-               VALUES (1, 1, '2026/2027', '2026-09-01', '2027-05-31', 1)"""
-        ))
-        self._run(self.db.execute(
-            """INSERT INTO classes (id, school_id, academic_year_id, name, grade, letter)
-               VALUES (10, 1, 1, '9А', 9, 'А'), (11, 1, 1, '9Б', 9, 'Б')"""
-        ))
-        self._run(self.db.execute(
-            """INSERT INTO subjects (id, school_id, name, source)
-               VALUES (1, 1, 'Математика', 'manual'), (2, 1, 'Физика', 'manual')"""
-        ))
-        self._run(self.db.execute(
-            """INSERT INTO class_timetable_lessons
-               (id, class_id, academic_year_id, weekday, lesson_number, subject_id,
-                starts_at, ends_at, room, valid_from, source)
-               VALUES (1, 10, 1, 3, 1, 1, '08:30', '09:15', '12', '2026-09-01', 'manual'),
-                      (2, 11, 1, 3, 1, 2, '08:30', '09:15', '14', '2026-09-01', 'manual')"""
-        ))
-        self._run(self.db.execute(
-            """INSERT INTO homework
-               (id, class_id, academic_year_id, subject_id, assigned_date, due_date, description, source)
-               VALUES (1, 10, 1, 1, '2026-12-17', '2026-12-19', 'Решить упражнения 1–5', 'manual'),
-                      (2, 11, 1, 2, '2026-12-17', '2026-12-19', 'Подготовить формулы', 'manual')"""
-        ))
-        self._run(self.db.execute(
-            """INSERT INTO grades
-               (id, telegram_id, subject_id, value, grade_date, assessment_type, source)
-               VALUES (1, 10101, 1, '5', '2026-12-17', 'Контрольная', 'manual'),
-                      (2, 20202, 2, '4', '2026-12-17', 'Самостоятельная', 'manual')"""
-        ))
+    async def _seed_school_data(self, database_path: Path) -> None:
+        db = Database(database_path)
+        await db.connect()
+        try:
+            await db.execute(
+                "INSERT INTO schools (id, name, city, source) VALUES (1, 'Школа №12', 'Казань', 'manual')"
+            )
+            await db.execute(
+                """INSERT INTO academic_years
+                   (id, school_id, name, starts_on, ends_on, is_current)
+                   VALUES (1, 1, '2026/2027', '2026-09-01', '2027-05-31', 1)"""
+            )
+            await db.execute(
+                """INSERT INTO classes (id, school_id, academic_year_id, name, grade, letter)
+                   VALUES (10, 1, 1, '9А', 9, 'А'), (11, 1, 1, '9Б', 9, 'Б')"""
+            )
+            await db.execute(
+                """INSERT INTO subjects (id, school_id, name, source)
+                   VALUES (1, 1, 'Математика', 'manual'), (2, 1, 'Физика', 'manual')"""
+            )
+            await db.execute(
+                """INSERT INTO class_timetable_lessons
+                   (id, class_id, academic_year_id, weekday, lesson_number, subject_id,
+                    starts_at, ends_at, room, valid_from, source)
+                   VALUES (1, 10, 1, 3, 1, 1, '08:30', '09:15', '12', '2026-09-01', 'manual'),
+                          (2, 11, 1, 3, 1, 2, '08:30', '09:15', '14', '2026-09-01', 'manual')"""
+            )
+            await db.execute(
+                """INSERT INTO homework
+                   (id, class_id, academic_year_id, subject_id, assigned_date, due_date, description, source)
+                   VALUES (1, 10, 1, 1, '2026-12-17', '2026-12-19', 'Решить упражнения 1–5', 'manual'),
+                          (2, 11, 1, 2, '2026-12-17', '2026-12-19', 'Подготовить формулы', 'manual')"""
+            )
+            await db.execute(
+                """INSERT INTO grades
+                   (id, telegram_id, subject_id, value, grade_date, assessment_type, source)
+                   VALUES (1, 10101, 1, '5', '2026-12-17', 'Контрольная', 'manual'),
+                          (2, 20202, 2, '4', '2026-12-17', 'Самостоятельная', 'manual')"""
+            )
+        finally:
+            await db.close()
 
     @staticmethod
     def _run(coro):
