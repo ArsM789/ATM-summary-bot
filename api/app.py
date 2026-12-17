@@ -21,8 +21,8 @@ from database.repositories import UserRepository
 from database.task_repository import TaskRepository
 from database.school_repository import SchoolDataRepository
 from services.task_service import TaskService
-from services.registration_service import RegistrationService
-from services.school_services import SchoolDataService, ScheduleService, HomeworkService, GradeService
+from services.registration_service import RegistrationService, SchoolDataService
+from services.school_services import ScheduleService, HomeworkService, GradeService
 
 
 def create_app(settings_override: Settings | None = None) -> FastAPI:
