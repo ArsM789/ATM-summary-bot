@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.routes import auth, tasks, users
-from config import load_settings
+from config import Settings, load_settings
 from database.auth_sessions import AuthSessionRepository
 from database.database import Database
 from database.repositories import UserRepository
@@ -22,10 +22,10 @@ from database.task_repository import TaskRepository
 from services.task_service import TaskService
 
 
-def create_app() -> FastAPI:
+def create_app(settings_override: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        settings = load_settings()
+        settings = settings_override or load_settings()
         db = Database(settings.database_path)
         await db.connect()
         app.state.settings = settings

@@ -12,13 +12,14 @@ from aiogram.exceptions import TelegramNetworkError, TelegramUnauthorizedError
 from aiogram.types import BotCommand
 
 from bot.handlers import (
-    admin, errors, events as events_handlers, fallback, feedback, inline_mode, lessons, nav, onboarding, task_checkin,
+    admin, errors, events as events_handlers, fallback, feedback, inline_mode, lessons, nav, onboarding, task_checkin, tasks,
     schedule, settings as settings_handlers, start, summary,
 )
 from bot.keyboards.main_menu import summary_keyboard
 from bot.middlewares import UserMiddleware
 from config import BASE_DIR, ConfigError, load_settings
 from database.database import Database
+from database.task_repository import TaskRepository
 from database.repositories import (
     BroadcastRepository, EventLogRepository, FeedbackRepository, NotificationLogRepository,
     ScheduleRepository, UserEventRepository, UserRepository, WeeklyScheduleRepository,
@@ -32,6 +33,7 @@ from services.events import EventLog
 from services.scheduler import SummaryScheduler
 from services.summary_generator import SummaryGenerator
 from services.summary_service import SummaryService
+from services.task_service import TaskService
 from services.weather import WeatherService
 from utils.formatting import EmojiPack
 from utils.helpers import InFlightGuard, setup_logging
@@ -44,6 +46,7 @@ COMMANDS = [
     BotCommand(command="settings", description="Настройки"),
     BotCommand(command="lessons", description="Моё расписание уроков"),
     BotCommand(command="events", description="Мои события и напоминания"),
+    BotCommand(command="tasks", description="Мои личные задачи"),
     BotCommand(command="schedule", description="Время автосводок"),
     BotCommand(command="feedback", description="Сообщить об ошибке / идея"),
     BotCommand(command="help", description="Помощь и меню"),
@@ -78,6 +81,7 @@ async def main() -> int:
     schedules = ScheduleRepository(db)
     notification_log = NotificationLogRepository(db)
     user_events = UserEventRepository(db)
+    task_service = TaskService(TaskRepository(db))
     feedback_repo = FeedbackRepository(db)
     broadcast_repo = BroadcastRepository(db)
     generator = SummaryGenerator(EmojiPack(settings.custom_emoji))
@@ -108,7 +112,7 @@ async def main() -> int:
     dp.workflow_data.update(
         settings=settings, users=users, weekly=weekly, schedules=schedules, feedback=feedback_repo,
         weather=weather, summaries=summaries, broadcast=broadcast, guard=InFlightGuard(),
-        events=events, event_repo=event_repo, user_events=user_events, checkins=task_checkins,
+        events=events, event_repo=event_repo, user_events=user_events, checkins=task_checkins, tasks=task_service,
     )
     middleware = UserMiddleware(users)
     dp.message.outer_middleware(middleware)
@@ -126,6 +130,7 @@ async def main() -> int:
     dp.include_router(schedule.router)
     dp.include_router(events_handlers.router)
     dp.include_router(task_checkin.router)
+    dp.include_router(tasks.router)
     dp.include_router(feedback.router)
     dp.include_router(admin.router)
     dp.include_router(inline_mode.router)
