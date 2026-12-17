@@ -84,13 +84,13 @@ async def natural_text(message: Message, user: User, state: FSMContext, settings
     elif intent is Intent.TASK_CREATE:
         title = extract_task_title(message.text or "")
         if not title:
-            await reply(message, "Как назвать задачу? Напиши, например: «добавь задачу подготовить доклад».", fresh=True)
+            await reply(message, "Как назвать задачу? Напиши, например: «добавь задачу подготовить доклад».", reply_markup=hub_keyboard(), fresh=True)
         else:
             await create_personal_task(message, user.telegram_id, tasks, title, source="ai")
     elif intent is Intent.TASK_COMPLETE:
         task_id = extract_task_id(message.text or "")
         if task_id is None:
-            await reply(message, "Не нашёл номер задачи. Пример: «отметь задачу 12 выполненной».", fresh=True)
+            await reply(message, "Не нашёл номер задачи. Пример: «отметь задачу 12 выполненной».", reply_markup=hub_keyboard(), fresh=True)
         else:
             await complete_personal_task(message, user.telegram_id, tasks, task_id)
     elif intent is Intent.EVENTS:
