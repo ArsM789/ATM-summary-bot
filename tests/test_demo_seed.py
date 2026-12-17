@@ -12,7 +12,9 @@ from database.demo_seed import seed_demo_school
 from database.school_repository import SchoolDataRepository
 from services.registration_service import RegistrationService
 from services.school_services import GradeService, HomeworkService, ScheduleService
-from bot.handlers.school_data import format_grades, format_homework, format_profile, format_schedule
+from bot.handlers.school_data import (
+    format_grades, format_homework, format_profile, format_schedule, format_school_week,
+)
 
 
 class DemoSeedTests(unittest.IsolatedAsyncioTestCase):
@@ -64,6 +66,12 @@ class DemoSeedTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["timetable_lessons"], 20)
         self.assertIn("9Д", format_profile(profile))
         self.assertIn(lessons[0].subject, format_schedule(monday, lessons))
+        week_start = date.today() - timedelta(days=date.today().weekday())
+        week = await ScheduleService(repository).get_week(self.telegram_id, week_start)
+        weekly_text = format_school_week(week)
+        self.assertIn("Понедельник", weekly_text)
+        self.assertIn("Пятница", weekly_text)
+        self.assertEqual(weekly_text.count("Математика"), 3)
         self.assertIn(homework[0].description, format_homework(homework))
         self.assertIn(grades[0].value, format_grades(grades))
         self.assertEqual(result["status"], "success")
