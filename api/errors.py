@@ -50,7 +50,7 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content=jsonable_encoder(payload),
-            headers=exc.headers,
+            headers={**(exc.headers or {}), "X-Request-ID": _request_id(request)},
         )
 
     @app.exception_handler(RequestValidationError)
@@ -67,6 +67,7 @@ def install_error_handlers(app: FastAPI) -> None:
                     "request_id": _request_id(request),
                 },
             },
+            headers={"X-Request-ID": _request_id(request)},
         )
 
     @app.exception_handler(sqlite3.OperationalError)
@@ -85,7 +86,10 @@ def install_error_handlers(app: FastAPI) -> None:
                     "request_id": _request_id(request),
                 },
             },
-            headers={"Retry-After": "1"} if busy else None,
+            headers={
+                **({"Retry-After": "1"} if busy else {}),
+                "X-Request-ID": _request_id(request),
+            },
         )
 
     @app.exception_handler(sqlite3.Error)
@@ -102,6 +106,7 @@ def install_error_handlers(app: FastAPI) -> None:
                     "request_id": _request_id(request),
                 },
             },
+            headers={"X-Request-ID": _request_id(request)},
         )
 
     @app.exception_handler(Exception)
@@ -118,4 +123,5 @@ def install_error_handlers(app: FastAPI) -> None:
                     "request_id": _request_id(request),
                 },
             },
+            headers={"X-Request-ID": _request_id(request)},
         )
