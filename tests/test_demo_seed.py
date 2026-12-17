@@ -71,7 +71,7 @@ class DemoSeedTests(unittest.IsolatedAsyncioTestCase):
         weekly_text = format_school_week(week)
         self.assertIn("Понедельник", weekly_text)
         self.assertIn("Пятница", weekly_text)
-        self.assertEqual(weekly_text.count("Математика"), 3)
+        self.assertEqual(weekly_text.count("Математика"), 4)
         self.assertIn(homework[0].description, format_homework(homework))
         self.assertIn(grades[0].value, format_grades(grades))
         self.assertEqual(result["status"], "success")
