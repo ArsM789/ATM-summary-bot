@@ -109,7 +109,7 @@ def extract_task_title(text: str) -> str:
     original = (text or "").strip()
     normalized = original.lower().replace("ё", "е")
     match = _TASK_CREATE_RE.match(normalized)
-    return normalized[match.end():].strip(" \t:—-") if match else original
+    return original[match.end():].strip(" \t:—-") if match else original
 
 
 def extract_task_id(text: str) -> int | None:

@@ -31,7 +31,7 @@ class IntentTests(unittest.TestCase):
             Intent.HELP: ["помощь", "как пользоваться", "что ты умеешь", "help"],
             Intent.HOME: ["меню", "в главное меню", "домой"],
             Intent.CANCEL: ["отмена", "Отмена!", "cancel", "стоп", "не надо"],
-            Intent.ADD_EVENT: ["добавь событие урок в 16:00", "хочу добавить событие", "напомни про врача завтра в 9", "создай задачу"],
+            Intent.ADD_EVENT: ["добавь событие урок в 16:00", "хочу добавить событие", "напомни про врача завтра в 9", "создай событие"],
         }
         for intent, phrases in cases.items():
             for phrase in phrases:
