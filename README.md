@@ -110,7 +110,7 @@ export DATABASE_PATH=data/deylo-demo.db
 python -m scripts.seed_demo_data --telegram-id <your Telegram ID> --database-path data/deylo-demo.db --confirm
 ```
 
-The fake dataset is labeled `DEMO — Школа № 12` / `9Д`, contains timetable, homework and private grades, and can be safely refreshed. The bot commands `/school`, `/school_schedule`, `/homework`, `/homework_done <id>` and `/grades` read the same backend records. Never run the demo seeder against a production database.
+The fake dataset is labeled `DEMO — Школа № 12` / `9Д`, contains timetable, homework and private grades, and can be safely refreshed. The bot commands `/school`, `/school_schedule`, `/school_week`, `/homework`, `/homework_done <id>` and `/grades` read the same backend records. Never run the demo seeder against a production database.
 
 
 See [docs/miniapp-api.md](docs/miniapp-api.md) for the Mini App API contract, auth flow and deployment notes.
