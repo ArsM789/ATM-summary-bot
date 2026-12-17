@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 from pathlib import Path
 
 from database.database import Database
@@ -37,6 +38,8 @@ def main() -> int:
     args = parser.parse_args()
     if not args.confirm:
         parser.error("Для записи укажите --confirm")
+    if os.getenv("APP_ENV", "development").strip().lower() != "development":
+        parser.error("Демо-заполнитель разрешён только при APP_ENV=development")
     if type(args.telegram_id) is not int or not 1 <= args.telegram_id < (1 << 52):
         parser.error("--telegram-id должен быть положительным Telegram ID")
 
