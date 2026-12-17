@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from urllib.parse import urlencode
@@ -41,7 +42,8 @@ def make_settings(database_path: Path) -> Settings:
     )
 
 
-def make_init_data(telegram_id: int, *, auth_date: int = 1_800_000_000) -> str:
+def make_init_data(telegram_id: int, *, auth_date: int | None = None) -> str:
+    auth_date = int(time.time()) if auth_date is None else auth_date
     fields = {
         "auth_date": str(auth_date),
         "query_id": f"query-{telegram_id}",
