@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 import _shims  # noqa: F401
 
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from api.app import create_app
@@ -53,7 +54,7 @@ class DemoSyncApiTests(unittest.TestCase):
         app = create_app(settings)
 
         @app.post("/_test/mark-schedule-running")
-        async def mark_schedule_running(request):
+        async def mark_schedule_running(request: Request):
             await request.app.state.database.execute(
                 "UPDATE data_sync_status SET status = 'running' "
                 "WHERE provider = 'demo' AND entity_type = 'schedule' AND entity_key = 'user:10101'"
