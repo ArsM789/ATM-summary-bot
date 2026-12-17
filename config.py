@@ -39,6 +39,8 @@ class Settings:
     weather_retries: int
     log_level: str
     custom_emoji: dict[str, str]
+    app_environment: str = "development"
+    enable_demo_tools: bool = False
 
 
 def is_admin(user_id: int | None, admin_id: int | None) -> bool:
@@ -140,6 +142,16 @@ def load_settings() -> Settings:
     if not db_path.is_absolute():
         db_path = BASE_DIR / db_path
 
+    app_environment = os.getenv("APP_ENV", "development").strip().lower()
+    if app_environment not in {"development", "test", "production"}:
+        raise ConfigError("APP_ENV должен быть development, test или production")
+    demo_raw = os.getenv("DEYLO_ENABLE_DEMO_TOOLS", "false").strip().lower()
+    if demo_raw not in {"1", "true", "yes", "on", "0", "false", "no", "off", ""}:
+        raise ConfigError("DEYLO_ENABLE_DEMO_TOOLS должен быть true или false")
+    enable_demo_tools = demo_raw in {"1", "true", "yes", "on"}
+    if enable_demo_tools and app_environment != "development":
+        raise ConfigError("Демо-инструменты разрешены только при APP_ENV=development")
+
     return Settings(
         bot_token=token,
         bot_name=os.getenv("BOT_NAME", "Deylo").strip() or "Deylo",
@@ -158,4 +170,6 @@ def load_settings() -> Settings:
         weather_retries=_get_int("WEATHER_RETRIES", 2, 0, 5),
         log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper(),
         custom_emoji=_parse_custom_emoji(os.getenv("CUSTOM_EMOJI_IDS", "")),
+        app_environment=app_environment,
+        enable_demo_tools=enable_demo_tools,
     )
