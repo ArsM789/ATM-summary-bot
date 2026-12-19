@@ -25,7 +25,9 @@ def is_new_year_season(day: date) -> bool:
 
 
 def next_new_year(day: date) -> date:
-    """Ближайшее 1 января."""
+    """Ближайшее 1 января, включая текущий день, если сегодня 1 января."""
+    if day.month == 1 and day.day == 1:
+        return day
     return date(day.year + 1, 1, 1)
 
 
