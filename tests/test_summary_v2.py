@@ -317,7 +317,7 @@ class EveningSummaryDeliveryTests(DbCase):
         self.assertEqual((await d.run_once(t0 + timedelta(minutes=4)))[Outcome.DEFERRED], 1)
         self.assertEqual((await d.run_once(t0 + timedelta(minutes=8)))[Outcome.SENT], 1)
         text = bot.sent[0][1]
-        self.assertIn("прогноз погоды для города", text.lower()); self.assertIn("Средовый", text); self.assertNotIn("°", text)
+        self.assertIn("погода сейчас недоступна", text.lower()); self.assertIn("проверь прогноз для города", text.lower()); self.assertIn("Средовый", text); self.assertNotIn("°", text)
 
     async def test_notifications_switch_disables_both_summaries(self):
         await self.make(1)
