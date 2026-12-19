@@ -120,7 +120,7 @@ class SummaryGenerator:
             city = esc(ctx.user.city)
             blocks.append(f"Погода для {city} сейчас недоступна.")
 
-        lessons_block, mode, total = self._lessons_block(uid, focus, ctx.schedule)
+        lessons_block, _, _ = self._lessons_block(uid, focus, ctx.schedule)
         blocks.append(lessons_block)
         if ctx.next_event is not None and not focus.is_tomorrow:
             blocks.append(self._event_block(ctx.next_event))
@@ -291,10 +291,7 @@ class SummaryGenerator:
         o = advice.outfit
         wear = self._short_wear(o, advice.level)
         take = o.texts((EXTRAS,), optional=False)
-        maybe = o.texts((OUTER, CORE, LEGS, FEET, HEAD, HANDS, NECK), optional=True)
-        maybe_take = o.texts((EXTRAS,), optional=True)
-
-        lines: list[str] = []
+         lines: list[str] = []
         if wear:
             lines.append(f"Надеть: <b>{join_ru(wear[:3])}</b>")
         if take:
