@@ -65,7 +65,7 @@ class CompactFormatTests(unittest.TestCase):
         text = self.gen(now, make_report(now.date(), temp=3, feels=0, swing=3, code=63, prob=70, precip=0.6, gust=9))
         card = text[text.index("<b>Погода и одежда</b>"):text.index("<b>Расписание</b>")]
         self.assertIn("<b>Дождь, ", card)                        # заголовок: небо + диапазон
-        self.assertIn("сейчас ", card); self.assertIn("☔ до 70%", card)
+        self.assertIn("Сейчас ", card); self.assertIn("до 70% осадков", card)
         self.assertIn("Рекомендуем надеть: <b>", card); self.assertIn("Также взять: <b>зонт</b>", card)
         self.assertLessEqual(len(card.splitlines()), 6)
         self.assertNotIn("<blockquote>", card)
@@ -80,7 +80,7 @@ class CompactFormatTests(unittest.TestCase):
         now = datetime(2026, 11, 13, 18, 0, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=-8, swing=2, code=73, prob=60, snow=0.4))
         self.assertIn("Снег, ", text)
-        self.assertIn("❄️ до 60%", text)
+        self.assertIn("до 60% осадков", text)
         self.assertNotIn("снег до", text)
 
     def test_evening_is_about_tomorrow_without_current_conditions(self):
@@ -101,7 +101,7 @@ class CompactFormatTests(unittest.TestCase):
     def test_weather_unavailable_is_one_short_line(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, None)
-        self.assertIn("Не удалось получить прогноз для Казань", text)
+        self.assertIn("для города Казань сейчас недоступен", text)
         self.assertIn("6 уроков", text)
         self.assertIn("<b>Погода и одежда</b>", text)
         self.assertIn("<b>Расписание</b>", text)
