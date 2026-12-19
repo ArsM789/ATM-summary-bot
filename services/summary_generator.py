@@ -121,7 +121,7 @@ class SummaryGenerator:
             city = esc(ctx.user.city)
             blocks.append(
                 "<b>Погода и одежда</b>\n"
-                f"Не удалось получить прогноз для {city}. Попробуй проверить позже."
+                f"Прогноз погоды для города {city} сейчас недоступен. Попробуй проверить позже."
             )
 
         lessons_block, mode, total = self._lessons_block(uid, focus, ctx.schedule)
