@@ -121,7 +121,7 @@ class SummaryGenerator:
             city = esc(ctx.user.city)
             blocks.append(
                 "<b>Погода и одежда</b>\n"
-                f"Прогноз погоды для города {city} сейчас недоступен. Попробуй проверить позже."
+                f"Погода сейчас недоступна. Проверь прогноз для города {city} позже."
             )
 
         lessons_block, mode, total = self._lessons_block(uid, focus, ctx.schedule)
@@ -221,14 +221,18 @@ class SummaryGenerator:
             DayPart.MORNING: [
                 f"Доброе утро, {name}.",
                 f"{name}, доброе утро.",
+                f"Хорошего утра, {name}.",
+                f"{name}, начинаем день.",
             ],
             DayPart.DAY: [
                 f"Добрый день, {name}.",
                 f"{name}, добрый день.",
+                f"Хорошего дня, {name}.",
             ],
             DayPart.EVENING: [
                 f"{name}, добрый вечер.",
                 f"Добрый вечер, {name}.",
+                f"Хорошего вечера, {name}.",
             ],
             DayPart.NIGHT: [
                 f"Доброй ночи, {name}.",
@@ -362,13 +366,15 @@ class SummaryGenerator:
         """Нейтральная короткая концовка в том же тоне, что и сводка."""
         del total, name
         if focus.part is DayPart.MORNING:
-            options = ["Хорошего дня.", "Удачного дня."]
-            if mode == "weekend":
-                options.append("Хорошего выходного.")
+            options = ["Хорошего дня.", "Удачного дня.", "Пусть день пройдёт спокойно."]
+            if mode == "school":
+                options.extend(["Удачных занятий.", "Хорошего дня и занятий."])
+            elif mode == "weekend":
+                options.extend(["Хорошего выходного.", "Приятного отдыха."])
         elif focus.part is DayPart.DAY:
-            options = ["Хорошего продолжения дня.", "Удачного дня."]
+            options = ["Хорошего продолжения дня.", "Удачного дня.", "Пусть остаток дня пройдёт спокойно."]
         elif focus.part is DayPart.EVENING:
-            options = ["Спокойного вечера.", "До завтра."]
+            options = ["Спокойного вечера.", "До завтра.", "Хорошего вечера."]
         else:
             options = ["Спокойной ночи."]
         return self._pick(uid, f"close:{focus.part.value}:{mode}", options)
