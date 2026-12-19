@@ -128,10 +128,13 @@ class EventReminderDispatcher:
         if address != user.last_used_name:
             await self._users.set_last_used_name(user_id, address)
         text = reminder_text(
+            address,
             event.title,
+            event.remind_before_min,
             current.start,
+            end_datetime(current.start, event.duration_min),
             now_utc.astimezone(current.start.tzinfo).date(),
-            address=address,
+            self._rng,
         )
 
         # 4. Отправка и запись результата.
