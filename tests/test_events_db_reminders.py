@@ -258,7 +258,7 @@ async def fast_sleep(_):
 class ReminderTextTests(unittest.TestCase):
     def test_title_and_personal_address_are_html_escaped(self):
         start = datetime(2026, 11, 12, 16, 0, tzinfo=ZoneInfo(MSK))
-        text = reminder_text("<b>Событие</b>", start, start.date(), address="<b>Сеня</b>")
+        text = reminder_text("<b>Сеня</b>", "<b>Событие</b>", 5, start, start.replace(hour=17), start.date())
         self.assertIn("&lt;b&gt;Сеня&lt;/b&gt;", text)
         self.assertIn("&lt;b&gt;Событие&lt;/b&gt;", text)
         self.assertNotIn("<b>Сеня</b>", text)
