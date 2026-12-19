@@ -279,7 +279,7 @@ class SummaryGenerator:
             word = "" if already_in_headline else f"{_PRECIP_WORDS[precip][0]} "
             details.append(f"{word}до {round_half_up(prob)}% осадков" if prob is not None else word.rstrip())
         elif prob is not None and prob >= 20:
-            details.append(f"Вероятность осадков до {round_half_up(prob)}%")
+            details.append(f"До {round_half_up(prob)}% осадков")
         if details:
             lines.append(" · ".join(details))
 
