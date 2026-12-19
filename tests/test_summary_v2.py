@@ -63,11 +63,14 @@ class CompactFormatTests(unittest.TestCase):
     def test_weather_and_clothes_in_one_compact_card(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=3, feels=0, swing=3, code=63, prob=70, precip=0.6, gust=9))
-        card = re.search(r"<blockquote>(.*?)</blockquote>", text, re.S).group(1)
+        card = text[text.index("<b>Дождь, "):text.index("Сегодня — <b>6 уроков</b>:")]
         self.assertIn("<b>Дождь, ", card)                        # заголовок: небо + диапазон
-        self.assertIn("сейчас ", card); self.assertIn("☔ до 70%", card)
-        self.assertIn("Надеть: <b>", card); self.assertIn("🎒 Взять: <b>зонт</b>", card)
-        self.assertLessEqual(len(card.splitlines()), 6)           # карточка короткая
+        self.assertIn("Сейчас ", card); self.assertIn("до 70% осадков", card)
+        self.assertIn("Надеть: <b>", card); self.assertIn("Взять: <b>зонт</b>", card)
+        self.assertLessEqual(sum(bool(line.strip()) for line in card.splitlines()), 6)
+        self.assertNotIn("<blockquote>", card)
+        self.assertNotIn("👕", card)
+        self.assertNotIn("🎒", card)           # карточка короткая
         for old in ("Через", "Что с погодой", "На улице", "Не забудь", "Рекомендую", "Вероятность осадков"):
             self.assertNotIn(old, text)
         # короткая одежда: не перечисляем кофты и штаны
@@ -77,21 +80,21 @@ class CompactFormatTests(unittest.TestCase):
         now = datetime(2026, 11, 13, 18, 0, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=-8, swing=2, code=73, prob=60, snow=0.4))
         self.assertIn("Снег, ", text)
-        self.assertIn("❄️ до 60%", text)
+        self.assertIn("до 60% осадков", text)
         self.assertNotIn("снег до", text)
 
     def test_evening_is_about_tomorrow_without_current_conditions(self):
         now = datetime(2026, 11, 8, 18, 0, tzinfo=ZoneInfo(MSK))      # воскресенье, 18:00
         text = self.gen(now, make_report(now.date(), temp=4, code=3))
-        self.assertIn("🗓 Завтра: понедельник, 9 ноября", text)
+        self.assertIn("Завтра, понедельник, 9 ноября", text)
         self.assertNotIn("сейчас", text)                           # «сейчас» вечером не нужно — смотрим на завтра
-        self.assertRegex(text, r"Завтра по расписанию <b>7 уроков</b>")
+        self.assertRegex(text, r"Завтра — <b>7 уроков</b>")
         self.assertIn("1. Математика\n2. Математика", text)
 
     def test_friday_evening_tomorrow_is_weekend_and_no_lessons_list(self):
         now = datetime(2026, 11, 13, 18, 0, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=3))
-        self.assertIn("Завтра: суббота", text)
+        self.assertIn("Завтра, суббота", text)
         self.assertIn("уроков нет", text)
         self.assertNotIn("1.", text)
 
@@ -99,8 +102,24 @@ class CompactFormatTests(unittest.TestCase):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, None)
         self.assertIn("Погода сейчас недоступна", text)
-        self.assertNotIn("<blockquote>☁️", text)
+        self.assertIn("для города Казань позже", text)
         self.assertIn("6 уроков", text)
+        self.assertNotIn("<b>Погода и одежда</b>", text)
+        self.assertNotIn("<b>Расписание</b>", text)
+        self.assertNotIn("Прогноз временно недоступен", text)
+
+    def test_evening_countdown_uses_the_day_in_the_summary(self):
+        now = datetime(2026, 12, 19, 18, 0, tzinfo=ZoneInfo(MSK))
+        text = self.gen(now, make_report(now.date(), temp=-10))
+        self.assertIn("Завтра, воскресенье, 20 декабря", text)
+        self.assertIn("🎄 До Нового года осталось 12 дней!", text)
+        self.assertNotIn("12 дней!.", text)
+
+    def test_new_year_day_has_zero_day_countdown(self):
+        now = datetime(2027, 1, 1, 8, 0, tzinfo=ZoneInfo(MSK))
+        text = self.gen(now, make_report(now.date(), temp=-2))
+        self.assertIn("🎆 С Новым годом!", text)
+        self.assertNotIn("До Нового года", text)
 
     def test_total_message_is_short(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
@@ -128,7 +147,7 @@ class FocusedWeatherOutputTests(unittest.TestCase):
     def test_clothing_only_is_focused_and_contains_recommendation(self):
         text = self.generator.generate_weather_only(self.context, "clothing")
         self.assertIn("Что надеть · Сегодня", text)
-        self.assertIn("Надеть:", text)
+        self.assertIn("Рекомендуем надеть:", text)
         self.assertNotIn("урок", text)
         self.assertNotIn("Ближайшая задача", text)
 
@@ -136,7 +155,7 @@ class FocusedWeatherOutputTests(unittest.TestCase):
         text = self.generator.generate_weather_only(self.context, "both")
         self.assertIn("Погода и одежда · Сегодня", text)
         self.assertIn("Дождь", text)
-        self.assertIn("Надеть:", text)
+        self.assertIn("Рекомендуем надеть:", text)
 
     def test_unavailable_weather_does_not_invent_advice(self):
         context = SummaryContext(make_user(), {}, self.now, None)
@@ -174,11 +193,11 @@ class NextTaskBlockTests(DbCase):
         await self.add(1, title="Урок английского", start_time="16:00")
         await self.add(1, title="Зарядка", start_time="09:30")
         text = await self.build(1, 7, 30)
-        self.assertIn("⏰ Ближайшая задача: <b>Зарядка</b> — 09:30", text)       # из нескольких — ближайшая
+        self.assertIn("Ближайшая задача: <b>Зарядка</b> — 09:30", text)       # из нескольких — ближайшая
         self.assertNotIn("Секция", text); self.assertNotIn("Урок английского", text)
-        lessons_end = text.index("</blockquote>", text.index("📚"))
-        task_pos = text.index("⏰ Ближайшая задача")
-        closing_pos = text.rindex("<i>")                                              # концовка — последний курсив
+        lessons_end = text.index("</blockquote>")
+        task_pos = text.index("Ближайшая задача")
+        closing_pos = text.rfind("\n\n")  # начало последнего блока с концовкой
         self.assertLess(lessons_end, task_pos)                                  # сразу после расписания
         self.assertLess(task_pos, closing_pos)
         self.assertEqual(text[lessons_end + len("</blockquote>"):task_pos], "\n\n")   # без лишних блоков между ними
@@ -188,27 +207,27 @@ class NextTaskBlockTests(DbCase):
         await self.add(1, title="Урок английского", start_time="16:00")
         self.assertIn("<b>Урок английского</b> — 16:00", await self.build(1, 12, 0))   # 09:30 уже прошло
         self.assertIn("<b>Урок английского</b> — 16:00", await self.build(1, 15, 30))
-        self.assertNotIn("⏰", await self.build(1, 16, 1))                                # сегодня больше задач нет — блока нет
+        self.assertNotIn("Ближайшая задача", await self.build(1, 16, 1))                                # сегодня больше задач нет — блока нет
 
     async def test_no_block_when_no_tasks_or_nothing_today(self):
-        self.assertNotIn("⏰", await self.build(1, 7, 30))                               # задач нет вообще
+        self.assertNotIn("Ближайшая задача", await self.build(1, 7, 30))                               # задач нет вообще
         await self.add(1, title="Завтрашнее", recurrence="none", event_date="2026-11-11", start_time="08:00")
         await self.add(1, title="Отключённое", start_time="12:00")
         off = (await self.events.list_for_user(1))[-1]
         await self.events.set_status(1, off.id, "disabled")
         text = await self.build(1, 7, 30)
-        self.assertNotIn("⏰", text)                                                      # завтрашняя и отключённая не показываются
+        self.assertNotIn("Ближайшая задача", text)                                                      # завтрашняя и отключённая не показываются
         self.assertNotIn("Завтрашнее", text); self.assertNotIn("Отключённое", text)
 
     async def test_weekly_task_only_on_its_weekday(self):
         await self.add(1, title="Секция", recurrence="weekly", weekdays_mask=weekdays_to_mask([3]), start_time="17:00")   # чт
-        self.assertNotIn("⏰", await self.build(1, 7, 30))                                # 10.11.2026 — вторник
+        self.assertNotIn("Ближайшая задача", await self.build(1, 7, 30))                                # 10.11.2026 — вторник
         thursday = await self.build(1, 7, 30, d=12)
         self.assertIn("<b>Секция</b> — 17:00", thursday)
 
     async def test_evening_summary_does_not_show_tasks(self):
         await self.add(1, title="Секция", start_time="19:30")
-        self.assertNotIn("⏰", await self.build(1, 18, 0))                                # вечером — про завтра, блок только утром/днём
+        self.assertNotIn("Ближайшая задача", await self.build(1, 18, 0))                                # вечером — про завтра, блок только утром/днём
 
     async def test_tasks_are_per_user(self):
         await self.add(1, title="Задача Анны", start_time="10:00")
@@ -232,7 +251,7 @@ class NextTaskBlockTests(DbCase):
         plain = SummaryService(__import__("database.repositories", fromlist=["x"]).WeeklyScheduleRepository(self.db), self.users,
                                self.weather, SummaryGenerator(rng=random.Random(2)))
         text = (await plain.build(await self.users.get(1), now=datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK)))).text
-        self.assertNotIn("⏰", text)
+        self.assertNotIn("Ближайшая задача", text)
 
 
 class EveningSummaryDeliveryTests(DbCase):
@@ -264,7 +283,7 @@ class EveningSummaryDeliveryTests(DbCase):
         morning, evening = bot.sent[0][1], bot.sent[1][1]
         self.assertIn("Вторничный", morning); self.assertNotIn("Средовый", morning)
         self.assertNotIn("Завтра:", morning)
-        self.assertIn("Завтра: среда", evening); self.assertIn("Средовый", evening)                     # вечером — на следующий день
+        self.assertIn("Завтра, среда", evening); self.assertIn("Средовый", evening)                     # вечером — на следующий день
         self.assertNotIn("Вторничный", evening)
         for minute in (1, 3, 20):                                                                       # повторные проходы не дублируют
             await d.run_once(at(MSK, 2026, 11, 10, 18, minute))
@@ -287,7 +306,7 @@ class EveningSummaryDeliveryTests(DbCase):
         self.assertIn("уроков нет", bot.sent[-1][1])
         await d.run_once(at(MSK, 2026, 11, 15, 18, 0, 20))                              # воскресенье -> понедельник
         self.assertIn("1. Понедельничный\n2. Понедельничный", bot.sent[-1][1])
-        self.assertIn("Завтра: понедельник", bot.sent[-1][1])
+        self.assertIn("Завтра, понедельник", bot.sent[-1][1])
 
     async def test_evening_with_weather_api_down(self):
         await self.make(1, lessons={2: [LessonItem("Средовый", 1)]})
@@ -298,7 +317,7 @@ class EveningSummaryDeliveryTests(DbCase):
         self.assertEqual((await d.run_once(t0 + timedelta(minutes=4)))[Outcome.DEFERRED], 1)
         self.assertEqual((await d.run_once(t0 + timedelta(minutes=8)))[Outcome.SENT], 1)
         text = bot.sent[0][1]
-        self.assertIn("Погода сейчас недоступна", text); self.assertIn("Средовый", text); self.assertNotIn("°", text)
+        self.assertIn("погода сейчас недоступна", text.lower()); self.assertIn("проверь прогноз для города", text.lower()); self.assertIn("Средовый", text); self.assertNotIn("°", text)
 
     async def test_notifications_switch_disables_both_summaries(self):
         await self.make(1)

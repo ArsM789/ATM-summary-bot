@@ -99,47 +99,41 @@ class SummaryGenerator:
     # ----------------------------- публичный API -----------------------------
 
     def generate(self, ctx: SummaryContext) -> str:
-        """Компактная сводка: приветствие, дата, «карточка» погоды и одежды, расписание, ближайшая задача, концовка.
-        Утром и днём — про сегодня; вечером (с 17:00) — про завтра."""
+        """Формирует единую сводку: дата, погода, расписание и ближайшая задача."""
         focus = resolve_focus(ctx.now)
         uid = ctx.user.telegram_id
         name = esc(ctx.address or ctx.user.name)
-
         greeting = self._greeting(uid, focus.part, name)
-        name_used = name in greeting  # имя в сообщении появляется один раз, а не в каждой фразе
 
         day = focus.focus_date
-        date_line = f"{capitalize_first(weekday_name(day))}, {format_date(day)}"
         if focus.is_tomorrow:
-            date_line = f"Завтра: {weekday_name(day)}, {format_date(day)}"
-        blocks: list[str] = [
-            f"<b>{greeting}</b>", f"{self._emo('calendar')} {date_line}"
-        ]
+            date_line = f"Завтра, {weekday_name(day)}, {format_date(day)}"
+        else:
+            date_line = f"{capitalize_first(weekday_name(day))}, {format_date(day)}"
 
-
+        blocks: list[str] = [greeting, date_line]
 
         if ctx.report is not None:
             advice = advise(self._facts(ctx.report, focus))
             blocks.append(self._weather_card(uid, ctx, focus, advice))
         else:
-            blocks.append(f"{self._emo('cloud')} Погода сейчас недоступна — не буду гадать. Загляни в «Сводку» чуть позже.")
+            city = esc(ctx.user.city)
+            blocks.append(f"Погода сейчас недоступна. Проверь прогноз для города {city} позже.")
 
-        lessons_block, mode, total = self._lessons_block(uid, focus, ctx.schedule)
+        lessons_block, _, _ = self._lessons_block(uid, focus, ctx.schedule)
         blocks.append(lessons_block)
         if ctx.next_event is not None and not focus.is_tomorrow:
             blocks.append(self._event_block(ctx.next_event))
-        # blocks.append(f"<i>{self._closing(uid, focus, mode, total, None if name_used else name)}</i>")
+        # Без декоративной концовки: в сводке остаются только полезные данные.
 
-        if is_new_year_season(ctx.now.date()):
-            countdown = get_new_year_countdown(ctx.now.date())
-
-            blocks.append(
-                f"{self._emo('christmas_tree')} <b>До нового года </b>{format_countdown(countdown)}\n"
-            )
+        if is_new_year_season(focus.focus_date):
+            countdown = get_new_year_countdown(focus.focus_date)
+            if countdown.days == 0:
+                blocks.append("🎆 С Новым годом!")
+            else:
+                blocks.append(f"🎄 До Нового года {format_countdown(countdown)}")
 
         return "\n\n".join(blocks)
-
-
 
     def generate_weather_only(self, ctx: SummaryContext, mode: str) -> str:
         """Короткий ответ на запрос погоды/одежды без расписания и остальных блоков сводки."""
@@ -218,27 +212,27 @@ class SummaryGenerator:
     # ----------------------------- приветствие -----------------------------
 
     def _greeting(self, uid: int, part: DayPart, name: str) -> str:
-        e = self._emo
+        """Короткое нейтральное приветствие без шуток и навязчивой фамильярности."""
         options = {
             DayPart.MORNING: [
-                f"{name}, доброе утро! {e('sun')}",
-                f"С добрым зимним утром, {name}) {e('snowfall')}",
-                f"Ну что, {name}, новый год еще ближе! {e('sunrise')}",
-                f"Привет, {name}! Есть уже новогоднее настроение?)",
+                f"Доброе утро, {name}.",
+                f"{name}, доброе утро.",
+                f"Хорошего утра, {name}.",
+                f"{name}, начинаем день.",
             ],
             DayPart.DAY: [
-                f"{name}, добрый день!",
-                f"Привет, {name}! Нарядил уже елку? {e('christmas_tree')}",
-                f"{name}, привет! Заметил, как быстро уже темнеет?",
+                f"Добрый день, {name}.",
+                f"{name}, добрый день.",
+                f"Хорошего дня, {name}.",
             ],
             DayPart.EVENING: [
-                f"{name}, добрый вечер!",
-                f"Привет, {name}! {e('moon')}",
-                f"Вечер добрый, {name}! {e('moon')}",
+                f"{name}, добрый вечер.",
+                f"Добрый вечер, {name}.",
+                f"Хорошего вечера, {name}.",
             ],
             DayPart.NIGHT: [
-                f"{name}, доброй ночи! {e('moon')}",
-                f"Привет, {name}! Уже поздно, пора ложиться {e('moon')}",
+                f"Доброй ночи, {name}.",
+                f"{name}, доброй ночи.",
             ],
         }[part]
         return self._pick(uid, f"greet:{part.value}", options)
@@ -255,12 +249,7 @@ class SummaryGenerator:
         return "Завтра" if focus.is_tomorrow else "Сегодня"
 
     def _weather_card(self, uid: int, ctx: SummaryContext, focus: Focus, advice: ClothingAdvice) -> str:
-        """Погода и одежда одним блоком-цитатой, по строке на смысл:
-            ☁️ Пасмурно, −3…+2 °C
-            сейчас +1° (ощущ. −2°) · 💨 6 м/с · ☔ дождь до 40%
-            👕 Надеть: тёплую куртку, шапку, перчатки
-            🎒 Взять: зонт
-            ⚠️ Возможна наледь …"""
+        """Компактный погодный блок: прогноз, важные условия и рекомендация по одежде."""
         facts = advice.facts
         report = ctx.report
         assert report is not None
@@ -270,59 +259,69 @@ class SummaryGenerator:
         head = capitalize_first(sky.text)
         if forecast is not None:
             head += f", {fmt_span(forecast.temp_min, forecast.temp_max)}"
-        lines = [f"{sky.emoji} <b>{head}</b>"]
+        lines = [f"{sky.emoji} <b>{head}</b> · {esc(ctx.user.city)}"]
 
         details: list[str] = []
         if not focus.is_tomorrow:
             cur = report.current
-            now_part = f"сейчас {fmt_temp(cur.temp)}"
+            now_part = f"Сейчас {fmt_temp(cur.temp)}"
             if abs(cur.apparent - cur.temp) >= 2:
-                now_part += f" (ощущ. {fmt_temp(cur.apparent)})"
+                now_part += f" (ощущается как {fmt_temp(cur.apparent)})"
             details.append(now_part)
         if facts.hours_count and facts.max_wind >= 6:
-            wind = f"{self._emo('wind')} {fmt_speed(facts.max_wind)}"
+            wind = f"Ветер {fmt_speed(facts.max_wind)}"
             if facts.max_gust - facts.max_wind >= 4:
-                wind += f" (порывы {fmt_speed(facts.max_gust)})"
+                wind += f" (порывы до {fmt_speed(facts.max_gust)})"
             details.append(wind)
         precip, prob = facts.precip_kind, facts.max_precip_prob
-        icon = "❄️" if precip in ("snow", "mixed") else "☔"
         if precip:
-            already_in_headline = _PRECIP_OF_KIND.get(sky.kind) == precip      # «Снег, …» уже сказано заголовком
+            already_in_headline = _PRECIP_OF_KIND.get(sky.kind) == precip
             word = "" if already_in_headline else f"{_PRECIP_WORDS[precip][0]} "
-            details.append(f"{icon} {word}до {round_half_up(prob)}%" if prob is not None else f"{icon} {word}".strip())
+            details.append(f"{word}до {round_half_up(prob)}% осадков" if prob is not None else word.rstrip())
         elif prob is not None and prob >= 20:
-            details.append(f"☔ до {round_half_up(prob)}%")
+            details.append(f"До {round_half_up(prob)}% осадков")
         if details:
             lines.append(" · ".join(details))
 
-        lines.extend(self._clothing_lines(uid, advice))
-        return "<blockquote>" + "\n".join(lines) + "</blockquote>"
+        lines.extend(self._clothing_lines(uid, advice, compact=True))
+        return "\n".join(lines)
 
-    def _clothing_lines(self, uid: int, advice: ClothingAdvice) -> list[str]:
-        """Одежда короткими строками: что надеть (всё нужное в одной строке), что взять, по желанию, одно предупреждение."""
+    def _clothing_lines(
+        self, uid: int, advice: ClothingAdvice, *, compact: bool = False
+    ) -> list[str]:
+        """Формирует рекомендации по одежде; для общей сводки использует короткий вариант."""
         o = advice.outfit
         wear = self._short_wear(o, advice.level)
         take = o.texts((EXTRAS,), optional=False)
+
+        if compact:
+            lines: list[str] = []
+            if wear:
+                lines.append(f"Надеть: <b>{join_ru(wear[:3])}</b>")
+            if take:
+                lines.append(f"Взять: <b>{join_ru(take)}</b>")
+            if not lines:
+                lines.append("Одежду можно выбрать по погоде.")
+            return lines
+
         maybe = o.texts((OUTER, CORE, LEGS, FEET, HEAD, HANDS, NECK), optional=True)
         maybe_take = o.texts((EXTRAS,), optional=True)
-
-        lines: list[str] = []
+        lines = []
         if wear:
-            label = self._pick(uid, "wear_label", ["Надеть", "Лучше надеть"])
-            lines.append(f"{self._emo('jacket')} {label}: <b>{join_ru(wear[:4])}</b>")
+            lines.append(f"Рекомендуем надеть: <b>{join_ru(wear[:4])}</b>")
         if take:
-            lines.append(f"🎒 Взять: <b>{join_ru(take)}</b>")
+            lines.append(f"Также взять: <b>{join_ru(take)}</b>")
         extra: list[str] = []
         if maybe:
-            extra.append("можно добавить: " + join_ru(maybe[:2]))
+            extra.append("Можно добавить: " + join_ru(maybe[:2]))
         if maybe_take:
-            extra.append("на всякий случай взять " + join_ru(maybe_take))
+            extra.append("При необходимости взять " + join_ru(maybe_take))
         if extra:
-            lines.append("<i>" + "; ".join(extra) + "</i>")
+            lines.append("; ".join(extra) + ".")
         if o.warnings:
-            lines.append(f"⚠️ {capitalize_first(o.warnings[0])}")
+            lines.append(f"Важно: {capitalize_first(o.warnings[0])}")
         if not lines:
-            lines.append(f"{self._emo('jacket')} Одевайся по привычке")
+            lines.append("Одежду можно выбрать по текущим условиям.")
         return lines
 
     @staticmethod
@@ -343,71 +342,46 @@ class SummaryGenerator:
     @staticmethod
     def _event_block(event: NextEvent) -> str:
         """Ближайшая задача: название и время начала (сразу после расписания уроков)."""
-        return f"⏰ Ближайшая задача: <b>{esc(event.title)}</b> — {event.start:%H:%M}"
+        return f"Ближайшая задача: <b>{esc(event.title)}</b> — {event.start:%H:%M}"
 
     # ----------------------------- уроки -----------------------------
 
     def _lessons_block(
         self, uid: int, focus: Focus, schedule: Mapping[int, Sequence[LessonItem]]
     ) -> tuple[str, str, int]:
-        """(текст блока, режим дня: school|weekend|empty, всего уроков)."""
+        """Возвращает блок расписания, режим дня и количество уроков."""
         when = self._day_word(focus)
         weekday_index = focus.focus_date.weekday()
-        weekday = weekday_name(focus.focus_date)
-
-        if when == "завтра":
-            when == "В"
 
         if weekday_index >= 5:
-            text = self._pick(uid, "weekend", [
-                f"{self._emo('party')} {when} выходной — уроков нет.",
-                f"{self._emo('party')} {when} {weekday}, уроков нет.",
-            ])
-            return text, "weekend", 0
+            return f"{when} выходной — уроков нет.", "weekend", 0
 
         items = list(schedule.get(weekday_index, ()))
         if not items:
             return (
-                f"{self._emo('books')} Расписание на {WEEKDAYS_ACC[weekday_index]} пока не заполнено — "
-                f"его можно добавить в «📅 Моё расписание».",
+                f"Расписание на {WEEKDAYS_ACC[weekday_index]} пока не заполнено.",
                 "empty", 0,
             )
 
         total = total_lessons(items)
         lp = lessons_phrase(total)
-        head = self._pick(uid, "lessons", [
-            f"{when} у тебя <b>{lp}</b>:",
-            f"{when} по расписанию <b>{lp}</b>:",
-            f"{when} {weekday} — <b>{lp}</b>:",
-        ])
-        return f"{self._emo('books')} {head}\n{format_day_quote(items)}", "school", total
+        head = f"{when} — <b>{lp}</b>:"
+        return f"{head}\n{format_day_quote(items)}", "school", total
 
-    # ----------------------------- концовка -----------------------------
-    # Здесь надо будет реализовать систему новостей и интересных фактов
+    # ----------------------------- концовка
     def _closing(self, uid: int, focus: Focus, mode: str, total: int, name: str | None) -> str:
-        part = focus.part
-        if part is DayPart.MORNING:
-            if mode == "weekend":
-                options = ["Хорошего выходного! 🌿", "Пусть день будет спокойным."]
-            elif mode == "school":
-                options = ["Продуктивного дня! 📚", "Удачи на уроках!", "Пусть день пройдёт легко."]
-                if total >= 7:
-                    options.append("День насыщенный — держись!")
-            else:
-                options = ["Хорошего дня!", "Спокойного и удачного дня."]
-            if name:
-                options.append(f"Хорошего дня, {name}!")
-        elif part is DayPart.DAY:
-            options = ["Хорошего продолжения дня!", "Лёгкой оставшейся части дня."]
-            if name:
-                options.append(f"Хорошего дня, {name}!")
-        elif part is DayPart.EVENING:
-            if mode == "weekend":
-                options = ["Впереди выходной — отдыхай! 🌿", "Хорошего вечера и спокойных выходных."]
-            else:
-                options = ["Хорошего вечера!", "Отдыхай, набирайся сил на завтра.", "Спокойного вечера! ✨"]
-            if name:
-                options.append(f"Хорошего вечера, {name}!")
+        """Нейтральная короткая концовка в том же тоне, что и сводка."""
+        del total, name
+        if focus.part is DayPart.MORNING:
+            options = ["Хорошего дня.", "Удачного дня.", "Пусть день пройдёт спокойно."]
+            if mode == "school":
+                options.extend(["Удачных занятий.", "Хорошего дня и занятий."])
+            elif mode == "weekend":
+                options.extend(["Хорошего выходного.", "Приятного отдыха."])
+        elif focus.part is DayPart.DAY:
+            options = ["Хорошего продолжения дня.", "Удачного дня.", "Пусть остаток дня пройдёт спокойно."]
+        elif focus.part is DayPart.EVENING:
+            options = ["Спокойного вечера.", "До завтра.", "Хорошего вечера."]
         else:
-            options = ["Спокойной ночи! 🌙", "Сладких снов."]
-        return self._pick(uid, f"close:{part.value}:{mode}", options)
+            options = ["Спокойной ночи."]
+        return self._pick(uid, f"close:{focus.part.value}:{mode}", options)

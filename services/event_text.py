@@ -197,17 +197,22 @@ def _when_text(start: datetime, today: date | None) -> str:
 NEUTRAL_NAME = "друг"
 
 
-def reminder_text(title: str, start: datetime, today_local: date) -> str:
-    emoji = event_emoji(title)
-    t = esc(title)
-
-    diff = (start.date() - today_local).days
-
-    if diff == 0:
-        when = f"сегодня в <b>{start:%H:%M}</b>"
-    elif diff == 1:
-        when = f"завтра в <b>{start:%H:%M}</b>"
-    else:
-        when = f"{format_date(start.date())} в <b>{start:%H:%M}</b>"
-
-    return f"Привет! У тебя  <b>{t}</b> {emoji} — {when}."
+def reminder_text(
+    address: str,
+    title: str,
+    minutes_before: int,
+    start: datetime,
+    end: datetime,
+    today_local: date,
+    rng: random.Random | None = None,
+) -> str:
+    """Короткое персональное напоминание о событии; без погоды и содержимого утренней сводки."""
+    del rng  # оставлен в интерфейсе для совместимости и детерминированных вызывающих тестов
+    greeting = f"Привет, {esc(address)}!" if address and address.casefold() != NEUTRAL_NAME else "Напоминание:"
+    lead = format_amount(minutes_before)
+    text = f"{greeting} Через {lead} у тебя <b>{esc(title)}</b> {event_emoji(title)}"
+    if (start.date() - today_local).days == 1:
+        text += " · завтра"
+    elif (start.date() - today_local).days > 1:
+        text += f" · {format_date(start.date())}"
+    return f"{text}\n🕓 {start:%H:%M}–{end:%H:%M}"

@@ -29,6 +29,7 @@ class Database:
         self._conn.row_factory = aiosqlite.Row
         await self._conn.execute("PRAGMA journal_mode=WAL")
         await self._conn.execute("PRAGMA foreign_keys=ON")
+        await self._conn.execute("PRAGMA busy_timeout=5000")
         await self._conn.executescript(SCHEMA)  # базовая схема v1: при первом запуске создаёт таблицы
         cursor = await self._conn.execute("PRAGMA user_version")
         if (await cursor.fetchone())[0] == 0:  # свежая база (или база без версии из v1)

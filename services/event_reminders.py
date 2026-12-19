@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import random
 import time
 from collections import Counter
@@ -46,6 +47,7 @@ class EventReminderDispatcher:
         self, bot: Any, users: UserRepository, events: UserEventRepository, log: NotificationLogRepository,
         *, concurrency: int = 5, send: Callable[..., Awaitable[Any]] = send_message_safe,
         event_log: EventLog | None = None, grace_seconds: int = GRACE_SECONDS,
+        rng: random.Random | None = None,
     ) -> None:
         self._bot = bot
         self._users = users
@@ -55,6 +57,7 @@ class EventReminderDispatcher:
         self._send = send
         self._event_log = event_log or NullEventLog()
         self._grace = grace_seconds
+        self._rng = rng or random.Random()
         self._last_prune_hour = -1
 
     async def run_once(self, now_utc: datetime | None = None) -> Counter:
@@ -122,10 +125,17 @@ class EventReminderDispatcher:
             return Outcome.SKIPPED
 
         # 3. Текст: имя (чередуем варианты обращения), реальное время до начала.
+        address = pick_address(user, self._rng)
+        if address != user.last_used_name:
+            await self._users.set_last_used_name(user_id, address)
         text = reminder_text(
+            address,
             event.title,
+            max(1, math.ceil((current.start.timestamp() - now_ts) / 60)),
             current.start,
+            end_datetime(current.start, event.duration_min),
             now_utc.astimezone(current.start.tzinfo).date(),
+            self._rng,
         )
 
         # 4. Отправка и запись результата.

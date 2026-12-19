@@ -27,6 +27,7 @@ from database.repositories import (
 from database.schema import SCHEMA
 from services.event_reminders import EventReminderDispatcher
 from services.event_schedule import find_due_reminders
+from services.event_text import reminder_text
 from services.delivery import Outcome
 from services.events import EventLog
 from services.telegram_send import send_message_safe
@@ -252,6 +253,16 @@ class MigrationV4Tests(unittest.IsolatedAsyncioTestCase):
 
 async def fast_sleep(_):
     return None
+
+
+class ReminderTextTests(unittest.TestCase):
+    def test_title_and_personal_address_are_html_escaped(self):
+        start = datetime(2026, 11, 12, 16, 0, tzinfo=ZoneInfo(MSK))
+        text = reminder_text("<b>Сеня</b>", "<b>Событие</b>", 5, start, start.replace(hour=17), start.date())
+        self.assertIn("&lt;b&gt;Сеня&lt;/b&gt;", text)
+        self.assertIn("&lt;b&gt;Событие&lt;/b&gt;", text)
+        self.assertNotIn("<b>Сеня</b>", text)
+        self.assertNotIn("<b>Событие</b>", text)
 
 
 class ReminderCase(EventCase):
