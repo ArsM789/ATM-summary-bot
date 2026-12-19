@@ -42,7 +42,7 @@ def _reaction_for_message(text: str, intent: Intent | None) -> str | None:
     """Небольшие реакции только на понятные социальные сигналы и распознанные запросы."""
     value = normalize(text)
     if any(word in value for word in ("спасибо", "благодарю", "выручил")):
-        return "❤️"
+        return "👍"
     if value in {"привет", "здравствуй", "здравствуйте", "доброе утро", "добрый день", "добрый вечер"}:
         return "👍"
     if value in {"да", "ага", "ок", "окей", "хорошо", "понял", "понятно"}:
@@ -117,5 +117,6 @@ async def natural_text(message: Message, user: User, state: FSMContext, settings
     elif intent is Intent.ADD_EVENT:
         await begin_quick_event(message, user, state, user_events, settings, message.text or "")
     else:
-        await reply(message, "Не совсем понял 🙂 Выбери раздел или напиши, например: «что надеть», «расписание», "
-                             "«добавь событие».\n\n" + hub_text(user), reply_markup=hub_keyboard(), fresh=True)
+        await reply(message, "Не удалось определить запрос. Выбери раздел в меню или уточни, что нужно сделать. "
+                             "Например: «что надеть», «покажи расписание» или «добавь событие».\n\n"
+                             + hub_text(user), reply_markup=hub_keyboard(), fresh=True)
