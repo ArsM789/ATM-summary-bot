@@ -197,7 +197,7 @@ def _when_text(start: datetime, today: date | None) -> str:
 NEUTRAL_NAME = "друг"
 
 
-def reminder_text(title: str, start: datetime, today_local: date) -> str:
+def reminder_text(title: str, start: datetime, today_local: date, *, address: str | None = None) -> str:
     emoji = event_emoji(title)
     t = esc(title)
 
@@ -210,4 +210,5 @@ def reminder_text(title: str, start: datetime, today_local: date) -> str:
     else:
         when = f"{format_date(start.date())} в <b>{start:%H:%M}</b>"
 
-    return f"Привет! У тебя  <b>{t}</b> {emoji} — {when}."
+    greeting = f"Привет, {esc(address)}!" if address else "Привет!"
+    return f"{greeting} У тебя <b>{t}</b> {emoji} — {when}."
