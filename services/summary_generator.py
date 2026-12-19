@@ -365,9 +365,6 @@ class SummaryGenerator:
         return f"📚 <b>Расписание</b>\n{head}\n{format_day_quote(items)}", "school", total
 
     # ----------------------------- концовка
-    # ----------------------------- концовка
-    # ----------------------------- концовка -----------------------------
-    # Здесь надо будет реализовать систему новостей и интересных фактов
     def _closing(self, uid: int, focus: Focus, mode: str, total: int, name: str | None) -> str:
         """Нейтральная короткая концовка в том же тоне, что и сводка."""
         del total, name
@@ -384,45 +381,3 @@ class SummaryGenerator:
         else:
             options = ["Спокойной ночи."]
         return self._pick(uid, f"close:{focus.part.value}:{mode}", options)
-   def _closing(self, uid: int, focus: Focus, mode: str, total: int, name: str | None) -> str:
-        """Нейтральная короткая концовка в том же тоне, что и сводка."""
-        del total, name
-        if focus.part is DayPart.MORNING:
-            options = ["Хорошего дня.", "Удачного дня."]
-            if mode == "school":
-                options = ["Удачного дня и занятий.", "Хорошего дня."]
-            elif mode == "weekend":
-                options = ["Хорошего выходного.", "Приятного отдыха."]
-        elif focus.part is DayPart.DAY:
-            options = ["Хорошего продолжения дня.", "Удачного дня."]
-        elif focus.part is DayPart.EVENING:
-            options = ["Хорошего вечера.", "До завтра."]
-        else:
-            options = ["Спокойной ночи."]
-        return self._pick(uid, f"close:{focus.part.value}:{mode}", options)
-        part = focus.part
-        if part is DayPart.MORNING:
-            if mode == "weekend":
-                options = ["Хорошего выходного! 🌿", "Пусть день будет спокойным."]
-            elif mode == "school":
-                options = ["Продуктивного дня! 📚", "Удачи на уроках!", "Пусть день пройдёт легко."]
-                if total >= 7:
-                    options.append("День насыщенный — держись!")
-            else:
-                options = ["Хорошего дня!", "Спокойного и удачного дня."]
-            if name:
-                options.append(f"Хорошего дня, {name}!")
-        elif part is DayPart.DAY:
-            options = ["Хорошего продолжения дня!", "Лёгкой оставшейся части дня."]
-            if name:
-                options.append(f"Хорошего дня, {name}!")
-        elif part is DayPart.EVENING:
-            if mode == "weekend":
-                options = ["Впереди выходной — отдыхай! 🌿", "Хорошего вечера и спокойных выходных."]
-            else:
-                options = ["Хорошего вечера!", "Отдыхай, набирайся сил на завтра.", "Спокойного вечера! ✨"]
-            if name:
-                options.append(f"Хорошего вечера, {name}!")
-        else:
-            options = ["Спокойной ночи! 🌙", "Сладких снов."]
-        return self._pick(uid, f"close:{part.value}:{mode}", options)
