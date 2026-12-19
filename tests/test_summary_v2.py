@@ -146,7 +146,7 @@ class FocusedWeatherOutputTests(unittest.TestCase):
     def test_clothing_only_is_focused_and_contains_recommendation(self):
         text = self.generator.generate_weather_only(self.context, "clothing")
         self.assertIn("Что надеть · Сегодня", text)
-        self.assertIn("Надеть:", text)
+        self.assertIn("Рекомендуем надеть:", text)
         self.assertNotIn("урок", text)
         self.assertNotIn("Ближайшая задача", text)
 
@@ -154,7 +154,7 @@ class FocusedWeatherOutputTests(unittest.TestCase):
         text = self.generator.generate_weather_only(self.context, "both")
         self.assertIn("Погода и одежда · Сегодня", text)
         self.assertIn("Дождь", text)
-        self.assertIn("Надеть:", text)
+        self.assertIn("Рекомендуем надеть:", text)
 
     def test_unavailable_weather_does_not_invent_advice(self):
         context = SummaryContext(make_user(), {}, self.now, None)
@@ -316,7 +316,7 @@ class EveningSummaryDeliveryTests(DbCase):
         self.assertEqual((await d.run_once(t0 + timedelta(minutes=4)))[Outcome.DEFERRED], 1)
         self.assertEqual((await d.run_once(t0 + timedelta(minutes=8)))[Outcome.SENT], 1)
         text = bot.sent[0][1]
-        self.assertIn("Погода сейчас недоступна", text); self.assertIn("Средовый", text); self.assertNotIn("°", text)
+        self.assertIn("прогноз погоды для города", text.lower()); self.assertIn("Средовый", text); self.assertNotIn("°", text)
 
     async def test_notifications_switch_disables_both_summaries(self):
         await self.make(1)
