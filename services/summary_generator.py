@@ -128,7 +128,7 @@ class SummaryGenerator:
         blocks.append(lessons_block)
         if ctx.next_event is not None and not focus.is_tomorrow:
             blocks.append(self._event_block(ctx.next_event))
-        # blocks.append(f"<i>{self._closing(uid, focus, mode, total, None if name_used else name)}</i>")
+        blocks.append(f"<i>{self._closing(uid, focus, mode, total, None if name_used else name)}</i>")
 
         if is_new_year_season(ctx.now.date()):
             countdown = get_new_year_countdown(ctx.now.date())
@@ -270,7 +270,7 @@ class SummaryGenerator:
         head = capitalize_first(sky.text)
         if forecast is not None:
             head += f", {fmt_span(forecast.temp_min, forecast.temp_max)}"
-        lines = [f"{sky.emoji} <b>{head}</b>"]
+        lines = [f"{sky.emoji} <b>{head}</b> · {esc(ctx.user.city)}"]
 
         details: list[str] = []
         if not focus.is_tomorrow:
