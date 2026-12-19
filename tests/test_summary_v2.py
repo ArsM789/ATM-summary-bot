@@ -192,11 +192,11 @@ class NextTaskBlockTests(DbCase):
         await self.add(1, title="Урок английского", start_time="16:00")
         await self.add(1, title="Зарядка", start_time="09:30")
         text = await self.build(1, 7, 30)
-        self.assertIn("⏰ Ближайшая задача: <b>Зарядка</b> — 09:30", text)       # из нескольких — ближайшая
+        self.assertIn("Ближайшая задача: <b>Зарядка</b> — 09:30", text)       # из нескольких — ближайшая
         self.assertNotIn("Секция", text); self.assertNotIn("Урок английского", text)
-        lessons_end = text.index("</blockquote>", text.index("📚"))
-        task_pos = text.index("⏰ Ближайшая задача")
-        closing_pos = text.rindex("<i>")                                              # концовка — последний курсив
+        lessons_end = text.index("</blockquote>")
+        task_pos = text.index("Ближайшая задача")
+        closing_pos = max(text.rfind("Хорошего дня."), text.rfind("Удачного дня."))
         self.assertLess(lessons_end, task_pos)                                  # сразу после расписания
         self.assertLess(task_pos, closing_pos)
         self.assertEqual(text[lessons_end + len("</blockquote>"):task_pos], "\n\n")   # без лишних блоков между ними
@@ -206,27 +206,27 @@ class NextTaskBlockTests(DbCase):
         await self.add(1, title="Урок английского", start_time="16:00")
         self.assertIn("<b>Урок английского</b> — 16:00", await self.build(1, 12, 0))   # 09:30 уже прошло
         self.assertIn("<b>Урок английского</b> — 16:00", await self.build(1, 15, 30))
-        self.assertNotIn("⏰", await self.build(1, 16, 1))                                # сегодня больше задач нет — блока нет
+        self.assertNotIn("Ближайшая задача", await self.build(1, 16, 1))                                # сегодня больше задач нет — блока нет
 
     async def test_no_block_when_no_tasks_or_nothing_today(self):
-        self.assertNotIn("⏰", await self.build(1, 7, 30))                               # задач нет вообще
+        self.assertNotIn("Ближайшая задача", await self.build(1, 7, 30))                               # задач нет вообще
         await self.add(1, title="Завтрашнее", recurrence="none", event_date="2026-11-11", start_time="08:00")
         await self.add(1, title="Отключённое", start_time="12:00")
         off = (await self.events.list_for_user(1))[-1]
         await self.events.set_status(1, off.id, "disabled")
         text = await self.build(1, 7, 30)
-        self.assertNotIn("⏰", text)                                                      # завтрашняя и отключённая не показываются
+        self.assertNotIn("Ближайшая задача", text)                                                      # завтрашняя и отключённая не показываются
         self.assertNotIn("Завтрашнее", text); self.assertNotIn("Отключённое", text)
 
     async def test_weekly_task_only_on_its_weekday(self):
         await self.add(1, title="Секция", recurrence="weekly", weekdays_mask=weekdays_to_mask([3]), start_time="17:00")   # чт
-        self.assertNotIn("⏰", await self.build(1, 7, 30))                                # 10.11.2026 — вторник
+        self.assertNotIn("Ближайшая задача", await self.build(1, 7, 30))                                # 10.11.2026 — вторник
         thursday = await self.build(1, 7, 30, d=12)
         self.assertIn("<b>Секция</b> — 17:00", thursday)
 
     async def test_evening_summary_does_not_show_tasks(self):
         await self.add(1, title="Секция", start_time="19:30")
-        self.assertNotIn("⏰", await self.build(1, 18, 0))                                # вечером — про завтра, блок только утром/днём
+        self.assertNotIn("Ближайшая задача", await self.build(1, 18, 0))                                # вечером — про завтра, блок только утром/днём
 
     async def test_tasks_are_per_user(self):
         await self.add(1, title="Задача Анны", start_time="10:00")
@@ -250,7 +250,7 @@ class NextTaskBlockTests(DbCase):
         plain = SummaryService(__import__("database.repositories", fromlist=["x"]).WeeklyScheduleRepository(self.db), self.users,
                                self.weather, SummaryGenerator(rng=random.Random(2)))
         text = (await plain.build(await self.users.get(1), now=datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK)))).text
-        self.assertNotIn("⏰", text)
+        self.assertNotIn("Ближайшая задача", text)
 
 
 class EveningSummaryDeliveryTests(DbCase):
