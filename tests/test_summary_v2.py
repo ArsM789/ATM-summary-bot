@@ -101,7 +101,8 @@ class CompactFormatTests(unittest.TestCase):
     def test_weather_unavailable_is_one_short_line(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, None)
-        self.assertIn("для города Казань сейчас недоступен", text)
+        self.assertIn("Погода сейчас недоступна", text)
+        self.assertIn("для города Казань позже", text)
         self.assertIn("6 уроков", text)
         self.assertIn("<b>Погода и одежда</b>", text)
         self.assertIn("<b>Расписание</b>", text)
