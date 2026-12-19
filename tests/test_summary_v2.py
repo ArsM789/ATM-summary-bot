@@ -63,10 +63,10 @@ class CompactFormatTests(unittest.TestCase):
     def test_weather_and_clothes_in_one_compact_card(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=3, feels=0, swing=3, code=63, prob=70, precip=0.6, gust=9))
-        card = text[text.index("<b>Погода и одежда</b>"):text.index("<b>Расписание</b>")]
+        card = text[text.index("<b>Дождь, "):text.index("Сегодня — <b>6 уроков</b>:")]
         self.assertIn("<b>Дождь, ", card)                        # заголовок: небо + диапазон
         self.assertIn("Сейчас ", card); self.assertIn("до 70% осадков", card)
-        self.assertIn("Рекомендуем надеть: <b>", card); self.assertIn("Также взять: <b>зонт</b>", card)
+        self.assertIn("Надеть: <b>", card); self.assertIn("Взять: <b>зонт</b>", card)
         self.assertLessEqual(sum(bool(line.strip()) for line in card.splitlines()), 6)
         self.assertNotIn("<blockquote>", card)
         self.assertNotIn("👕", card)
@@ -88,7 +88,7 @@ class CompactFormatTests(unittest.TestCase):
         text = self.gen(now, make_report(now.date(), temp=4, code=3))
         self.assertIn("Завтра, понедельник, 9 ноября", text)
         self.assertNotIn("сейчас", text)                           # «сейчас» вечером не нужно — смотрим на завтра
-        self.assertRegex(text, r"Завтра по расписанию <b>7 уроков</b>")
+        self.assertRegex(text, r"Завтра — <b>7 уроков</b>")
         self.assertIn("1. Математика\n2. Математика", text)
 
     def test_friday_evening_tomorrow_is_weekend_and_no_lessons_list(self):
@@ -104,8 +104,8 @@ class CompactFormatTests(unittest.TestCase):
         self.assertIn("Погода сейчас недоступна", text)
         self.assertIn("для города Казань позже", text)
         self.assertIn("6 уроков", text)
-        self.assertIn("<b>Погода и одежда</b>", text)
-        self.assertIn("<b>Расписание</b>", text)
+        self.assertNotIn("<b>Погода и одежда</b>", text)
+        self.assertNotIn("<b>Расписание</b>", text)
         self.assertNotIn("Прогноз временно недоступен", text)
 
     def test_evening_countdown_uses_the_day_in_the_summary(self):
