@@ -197,7 +197,7 @@ class NextTaskBlockTests(DbCase):
         self.assertNotIn("Секция", text); self.assertNotIn("Урок английского", text)
         lessons_end = text.index("</blockquote>")
         task_pos = text.index("Ближайшая задача")
-        closing_pos = max(text.rfind("Хорошего дня."), text.rfind("Удачного дня."))
+        closing_pos = text.rfind("\n\n")  # начало последнего блока с концовкой
         self.assertLess(lessons_end, task_pos)                                  # сразу после расписания
         self.assertLess(task_pos, closing_pos)
         self.assertEqual(text[lessons_end + len("</blockquote>"):task_pos], "\n\n")   # без лишних блоков между ними
