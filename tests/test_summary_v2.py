@@ -101,6 +101,8 @@ class CompactFormatTests(unittest.TestCase):
         self.assertIn("Погода сейчас недоступна", text)
         self.assertNotIn("<blockquote>☁️", text)
         self.assertIn("6 уроков", text)
+        self.assertIn("<b>Погода и одежда</b>", text)
+        self.assertIn("<b>Расписание</b>", text)
 
     def test_total_message_is_short(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
