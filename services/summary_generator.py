@@ -283,21 +283,45 @@ class SummaryGenerator:
         if details:
             lines.append(" · ".join(details))
 
-        lines.extend(self._clothing_lines(uid, advice))
+        lines.extend(self._clothing_lines(uid, advice, compact=True))
         return "\n".join(lines)
 
-    def _clothing_lines(self, uid: int, advice: ClothingAdvice) -> list[str]:
-        """Одежда короткими строками: что надеть (всё нужное в одной строке), что взять, по желанию, одно предупреждение."""
+    def _clothing_lines(
+        self, uid: int, advice: ClothingAdvice, *, compact: bool = False
+    ) -> list[str]:
+        """Формирует рекомендации по одежде; для общей сводки использует короткий вариант."""
         o = advice.outfit
         wear = self._short_wear(o, advice.level)
         take = o.texts((EXTRAS,), optional=False)
-        lines: list[str] = []
+
+        if compact:
+            lines: list[str] = []
+            if wear:
+                lines.append(f"Надеть: <b>{join_ru(wear[:3])}</b>")
+            if take:
+                lines.append(f"Взять: <b>{join_ru(take)}</b>")
+            if not lines:
+                lines.append("Одежду можно выбрать по погоде.")
+            return lines
+
+        maybe = o.texts((OUTER, CORE, LEGS, FEET, HEAD, HANDS, NECK), optional=True)
+        maybe_take = o.texts((EXTRAS,), optional=True)
+        lines = []
         if wear:
-            lines.append(f"Надеть: <b>{join_ru(wear[:3])}</b>")
+            lines.append(f"Рекомендуем надеть: <b>{join_ru(wear[:4])}</b>")
         if take:
-            lines.append(f"Взять: <b>{join_ru(take)}</b>")
+            lines.append(f"Также взять: <b>{join_ru(take)}</b>")
+        extra: list[str] = []
+        if maybe:
+            extra.append("Можно добавить: " + join_ru(maybe[:2]))
+        if maybe_take:
+            extra.append("При необходимости взять " + join_ru(maybe_take))
+        if extra:
+            lines.append("; ".join(extra) + ".")
+        if o.warnings:
+            lines.append(f"Важно: {capitalize_first(o.warnings[0])}")
         if not lines:
-            lines.append("Одежду можно выбрать по погоде.")
+            lines.append("Одежду можно выбрать по текущим условиям.")
         return lines
 
     @staticmethod
