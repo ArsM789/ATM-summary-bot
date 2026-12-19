@@ -122,7 +122,7 @@ class SummaryGenerator:
         else:
             blocks.append(
                 "🌦 <b>Погода и одежда</b>\n"
-                "Прогноз временно недоступен. Повторить проверку можно позже."
+                "Погода сейчас недоступна. Прогноз временно недоступен; попробуй проверить позже."
             )
 
         lessons_block, mode, total = self._lessons_block(uid, focus, ctx.schedule)
