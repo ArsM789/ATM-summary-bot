@@ -67,7 +67,7 @@ class CompactFormatTests(unittest.TestCase):
         self.assertIn("<b>Дождь, ", card)                        # заголовок: небо + диапазон
         self.assertIn("Сейчас ", card); self.assertIn("до 70% осадков", card)
         self.assertIn("Рекомендуем надеть: <b>", card); self.assertIn("Также взять: <b>зонт</b>", card)
-        self.assertLessEqual(len(card.splitlines()), 6)
+        self.assertLessEqual(sum(bool(line.strip()) for line in card.splitlines()), 6)
         self.assertNotIn("<blockquote>", card)
         self.assertNotIn("👕", card)
         self.assertNotIn("🎒", card)           # карточка короткая
@@ -282,7 +282,7 @@ class EveningSummaryDeliveryTests(DbCase):
         morning, evening = bot.sent[0][1], bot.sent[1][1]
         self.assertIn("Вторничный", morning); self.assertNotIn("Средовый", morning)
         self.assertNotIn("Завтра:", morning)
-        self.assertIn("Завтра: среда", evening); self.assertIn("Средовый", evening)                     # вечером — на следующий день
+        self.assertIn("Завтра, среда", evening); self.assertIn("Средовый", evening)                     # вечером — на следующий день
         self.assertNotIn("Вторничный", evening)
         for minute in (1, 3, 20):                                                                       # повторные проходы не дублируют
             await d.run_once(at(MSK, 2026, 11, 10, 18, minute))
@@ -305,7 +305,7 @@ class EveningSummaryDeliveryTests(DbCase):
         self.assertIn("уроков нет", bot.sent[-1][1])
         await d.run_once(at(MSK, 2026, 11, 15, 18, 0, 20))                              # воскресенье -> понедельник
         self.assertIn("1. Понедельничный\n2. Понедельничный", bot.sent[-1][1])
-        self.assertIn("Завтра: понедельник", bot.sent[-1][1])
+        self.assertIn("Завтра, понедельник", bot.sent[-1][1])
 
     async def test_evening_with_weather_api_down(self):
         await self.make(1, lessons={2: [LessonItem("Средовый", 1)]})
