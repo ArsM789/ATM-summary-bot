@@ -216,9 +216,22 @@ class SummaryGenerator:
     def _greeting(self, uid: int, part: DayPart, name: str) -> str:
         """Короткое нейтральное приветствие без шуток и навязчивой фамильярности."""
         options = {
-            DayPart.MORNING: [f"Доброе утро, {name}.", f"{name}, доброе утро."],
-            DayPart.DAY: [f"Добрый день, {name}.", f"{name}, добрый день."],
-            DayPart.EVENING: [f"Добрый вечер, {name}.", f"{name}, добрый вечер."],
+            DayPart.MORNING: [
+                f"Доброе утро, {name}.",
+                f"{name}, доброе утро.",
+                f"Хорошего утра, {name}.",
+                f"{name}, начинаем день.",
+            ],
+            DayPart.DAY: [
+                f"Добрый день, {name}.",
+                f"{name}, добрый день.",
+                f"Хорошего дня, {name}.",
+            ],
+            DayPart.EVENING: [
+                f"Добрый вечер, {name}.",
+                f"{name}, добрый вечер.",
+                f"Хорошего вечера, {name}.",
+            ],
             DayPart.NIGHT: [f"Доброй ночи, {name}.", f"{name}, доброй ночи."],
         }[part]
         return self._pick(uid, f"greet:{part.value}", options)
@@ -333,7 +346,6 @@ class SummaryGenerator:
         """Возвращает блок расписания, режим дня и количество уроков."""
         when = self._day_word(focus)
         weekday_index = focus.focus_date.weekday()
-        weekday = weekday_name(focus.focus_date)
 
         if weekday_index >= 5:
             return f"📚 <b>Расписание</b>\n{when} — выходной, уроков нет.", "weekend", 0
@@ -349,17 +361,30 @@ class SummaryGenerator:
 
         total = total_lessons(items)
         lp = lessons_phrase(total)
-        head = self._pick(uid, "lessons", [
-            f"{when} у тебя <b>{lp}</b>:",
-            f"{when} по расписанию <b>{lp}</b>:",
-            f"{when} {weekday} — <b>{lp}</b>:",
-        ])
-        return f"📚 <b>Расписание</b>\n<blockquote>{head}\n{format_day_quote(items).removeprefix('<blockquote>').removesuffix('</blockquote>')}</blockquote>", "school", total
+        head = f"{when} по расписанию <b>{lp}</b>:"
+        return f"📚 <b>Расписание</b>\n{head}\n{format_day_quote(items)}", "school", total
 
+    # ----------------------------- концовка
     # ----------------------------- концовка
     # ----------------------------- концовка -----------------------------
     # Здесь надо будет реализовать систему новостей и интересных фактов
     def _closing(self, uid: int, focus: Focus, mode: str, total: int, name: str | None) -> str:
+        """Нейтральная короткая концовка в том же тоне, что и сводка."""
+        del total, name
+        if focus.part is DayPart.MORNING:
+            options = ["Хорошего дня.", "Удачного дня.", "Пусть день пройдёт спокойно."]
+            if mode == "school":
+                options.extend(["Удачных занятий.", "Хорошего дня и занятий."])
+            elif mode == "weekend":
+                options.extend(["Хорошего выходного.", "Приятного отдыха."])
+        elif focus.part is DayPart.DAY:
+            options = ["Хорошего продолжения дня.", "Удачного дня.", "Пусть остаток дня пройдёт спокойно."]
+        elif focus.part is DayPart.EVENING:
+            options = ["Хорошего вечера.", "До завтра.", "Спокойного вечера."]
+        else:
+            options = ["Спокойной ночи."]
+        return self._pick(uid, f"close:{focus.part.value}:{mode}", options)
+   def _closing(self, uid: int, focus: Focus, mode: str, total: int, name: str | None) -> str:
         """Нейтральная короткая концовка в том же тоне, что и сводка."""
         del total, name
         if focus.part is DayPart.MORNING:
