@@ -28,6 +28,7 @@ class TourTests(unittest.TestCase):
         for phrase in ("находится на этапе разработки", "временно не работать", CHANNEL_URL):
             self.assertIn(phrase, TOUR_PAGES[-1])
         self.assertIn("в разработке", DEVELOPMENT_SHORT)
+        self.assertNotIn("днями и ночами", TOUR_PAGES[-1])
 
     def test_pages_fit_telegram_and_html_is_balanced(self):
         self.assertGreaterEqual(len(TOUR_PAGES), 5)
@@ -38,6 +39,7 @@ class TourTests(unittest.TestCase):
 
     def test_onboarding_prompts_keep_project_wording(self):
         self.assertTrue(ASK_NAME.startswith("Привет! Давай познакомимся."))
+        self.assertIn("Какие варианты имени использовать?", ASK_VARIANTS)
         self.assertIn("Софья, Софа, Соф", ASK_VARIANTS)
 
 
