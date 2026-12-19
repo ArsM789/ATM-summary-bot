@@ -63,11 +63,14 @@ class CompactFormatTests(unittest.TestCase):
     def test_weather_and_clothes_in_one_compact_card(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=3, feels=0, swing=3, code=63, prob=70, precip=0.6, gust=9))
-        card = re.search(r"<blockquote>(.*?)</blockquote>", text, re.S).group(1)
+        card = text[text.index("<b>Погода и одежда</b>"):text.index("<b>Расписание</b>")]
         self.assertIn("<b>Дождь, ", card)                        # заголовок: небо + диапазон
         self.assertIn("сейчас ", card); self.assertIn("☔ до 70%", card)
-        self.assertIn("Надеть: <b>", card); self.assertIn("🎒 Взять: <b>зонт</b>", card)
-        self.assertLessEqual(len(card.splitlines()), 6)           # карточка короткая
+        self.assertIn("Рекомендуем надеть: <b>", card); self.assertIn("Также взять: <b>зонт</b>", card)
+        self.assertLessEqual(len(card.splitlines()), 6)
+        self.assertNotIn("<blockquote>", card)
+        self.assertNotIn("👕", card)
+        self.assertNotIn("🎒", card)           # карточка короткая
         for old in ("Через", "Что с погодой", "На улице", "Не забудь", "Рекомендую", "Вероятность осадков"):
             self.assertNotIn(old, text)
         # короткая одежда: не перечисляем кофты и штаны
@@ -83,7 +86,7 @@ class CompactFormatTests(unittest.TestCase):
     def test_evening_is_about_tomorrow_without_current_conditions(self):
         now = datetime(2026, 11, 8, 18, 0, tzinfo=ZoneInfo(MSK))      # воскресенье, 18:00
         text = self.gen(now, make_report(now.date(), temp=4, code=3))
-        self.assertIn("🗓 Завтра: понедельник, 9 ноября", text)
+        self.assertIn("Завтра, понедельник, 9 ноября", text)
         self.assertNotIn("сейчас", text)                           # «сейчас» вечером не нужно — смотрим на завтра
         self.assertRegex(text, r"Завтра по расписанию <b>7 уроков</b>")
         self.assertIn("1. Математика\n2. Математика", text)
@@ -91,18 +94,31 @@ class CompactFormatTests(unittest.TestCase):
     def test_friday_evening_tomorrow_is_weekend_and_no_lessons_list(self):
         now = datetime(2026, 11, 13, 18, 0, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=3))
-        self.assertIn("Завтра: суббота", text)
+        self.assertIn("Завтра, суббота", text)
         self.assertIn("уроков нет", text)
         self.assertNotIn("1.", text)
 
     def test_weather_unavailable_is_one_short_line(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, None)
-        self.assertIn("Погода сейчас недоступна", text)
-        self.assertNotIn("<blockquote>☁️", text)
+        self.assertIn("Не удалось получить прогноз для Казань", text)
         self.assertIn("6 уроков", text)
         self.assertIn("<b>Погода и одежда</b>", text)
         self.assertIn("<b>Расписание</b>", text)
+        self.assertNotIn("Прогноз временно недоступен", text)
+
+    def test_evening_countdown_uses_the_day_in_the_summary(self):
+        now = datetime(2026, 12, 19, 18, 0, tzinfo=ZoneInfo(MSK))
+        text = self.gen(now, make_report(now.date(), temp=-10))
+        self.assertIn("Завтра, воскресенье, 20 декабря", text)
+        self.assertIn("🎄 До Нового года осталось 12 дней!", text)
+        self.assertNotIn("12 дней!.", text)
+
+    def test_new_year_day_has_zero_day_countdown(self):
+        now = datetime(2027, 1, 1, 8, 0, tzinfo=ZoneInfo(MSK))
+        text = self.gen(now, make_report(now.date(), temp=-2))
+        self.assertIn("🎆 С Новым годом!", text)
+        self.assertNotIn("До Нового года", text)
 
     def test_total_message_is_short(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
