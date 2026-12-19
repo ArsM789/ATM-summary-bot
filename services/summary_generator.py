@@ -118,7 +118,7 @@ class SummaryGenerator:
             blocks.append(self._weather_card(uid, ctx, focus, advice))
         else:
             city = esc(ctx.user.city)
-            blocks.append(f"Погода для {city} сейчас недоступна.")
+            blocks.append(f"Погода сейчас недоступна. Проверь прогноз для города {city} позже.")
 
         lessons_block, _, _ = self._lessons_block(uid, focus, ctx.schedule)
         blocks.append(lessons_block)
@@ -291,7 +291,7 @@ class SummaryGenerator:
         o = advice.outfit
         wear = self._short_wear(o, advice.level)
         take = o.texts((EXTRAS,), optional=False)
-         lines: list[str] = []
+        lines: list[str] = []
         if wear:
             lines.append(f"Надеть: <b>{join_ru(wear[:3])}</b>")
         if take:
