@@ -31,6 +31,7 @@ class Settings:
     default_send_time: str
     default_evening_time: str
     admin_id: int | None
+    special_greeting_user_id: int | None
     broadcast_rate: float
     max_user_events: int
     database_path: Path
@@ -150,6 +151,9 @@ def load_settings() -> Settings:
         default_send_time=send_time,
         default_evening_time=evening_time,
         admin_id=_parse_admin_id(os.getenv("ADMIN_ID", "")),
+        special_greeting_user_id=_get_int(
+            "SPECIAL_GREETING_USER_ID", 0, 0, 2 ** 63 - 1
+        ) or None,
         broadcast_rate=_get_float("BROADCAST_RATE", 15, 1, 28),
         max_user_events=_parse_max_events(os.getenv("MAX_USER_EVENTS", "")),
         database_path=db_path,

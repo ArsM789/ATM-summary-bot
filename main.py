@@ -80,7 +80,10 @@ async def main() -> int:
     user_events = UserEventRepository(db)
     feedback_repo = FeedbackRepository(db)
     broadcast_repo = BroadcastRepository(db)
-    generator = SummaryGenerator(EmojiPack(settings.custom_emoji))
+    generator = SummaryGenerator(
+        EmojiPack(settings.custom_emoji),
+        special_greeting_user_id=settings.special_greeting_user_id,
+    )
     summaries = SummaryService(weekly, users, weather, generator, events=events, user_events=user_events)
 
     interrupted = await broadcast_repo.mark_interrupted()  # рассылки, оборванные прошлым перезапуском

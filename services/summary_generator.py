@@ -89,12 +89,24 @@ def resolve_focus(now: datetime) -> Focus:
     tomorrow = today + timedelta(days=1)
     return Focus(part, tomorrow, True, _at(tomorrow, 7, now), _at(tomorrow, 17, now))
 
+def is_winter_holiday(day: date) -> bool:
+    """Зимние каникулы: с 28 декабря по 9 января включительно."""
+    return (
+        (day.month == 12 and day.day >= 24)
+        or (day.month == 1 and day.day <= 9)
+    )
 
 class SummaryGenerator:
-    def __init__(self, emoji: EmojiPack | None = None, rng: random.Random | None = None) -> None:
+    def __init__(
+            self,
+            emoji: EmojiPack | None = None,
+            rng: random.Random | None = None,
+            special_greeting_user_id: int | None = None,
+    ) -> None:
         self._emo = emoji or EmojiPack()
         self._rng = rng or random.Random()
-        self._last: dict[tuple[int, str], int] = {}  # чтобы не повторять один вариант подряд
+        self._last: dict[tuple[int, str], int] = {}
+        self._special_greeting_user_id = special_greeting_user_id
 
     # ----------------------------- публичный API -----------------------------
 
@@ -110,9 +122,9 @@ class SummaryGenerator:
 
         day = focus.focus_date
         city = esc(ctx.user.city)
-        date_line = f"{capitalize_first(weekday_name(day))}, {format_date(day)} · {city}"
+        date_line = f"{capitalize_first(weekday_name(day))}, {format_date(day)}"
         if focus.is_tomorrow:
-            date_line = f"Завтра: {weekday_name(day)}, {format_date(day)} · {city}"
+            date_line = f"Завтра: {weekday_name(day)}, {format_date(day)}"
         blocks: list[str] = [
             f"<b>{greeting}</b>", f"{self._emo('calendar')} {date_line}"
         ]
@@ -125,8 +137,11 @@ class SummaryGenerator:
         else:
             blocks.append(f"{self._emo('cloud')} Погода сейчас недоступна — не буду гадать. Загляни в «Сводку» чуть позже.")
 
-        lessons_block, mode, total = self._lessons_block(uid, focus, ctx.schedule)
-        blocks.append(lessons_block)
+        if is_winter_holiday(focus.focus_date):
+            blocks.append("Сейчас зимние каникулы — уроков нет. Отдыхай!")
+        else:
+            lessons_block, mode, total = self._lessons_block(uid, focus, ctx.schedule)
+            blocks.append(lessons_block)
         if ctx.next_event is not None and not focus.is_tomorrow:
             blocks.append(self._event_block(ctx.next_event))
         # blocks.append(f"<i>{self._closing(uid, focus, mode, total, None if name_used else name)}</i>")
@@ -137,6 +152,8 @@ class SummaryGenerator:
             blocks.append(
                 f"{self._emo('christmas_tree')} <b>До нового года </b>{format_countdown(countdown)}\n"
             )
+        if uid == self._special_greeting_user_id:
+            blocks.append("<b>Люблю тебя ❤️</b>")
 
         return "\n\n".join(blocks)
 
@@ -220,6 +237,13 @@ class SummaryGenerator:
 
     def _greeting(self, uid: int, part: DayPart, name: str) -> str:
         e = self._emo
+        if uid == self._special_greeting_user_id:
+            return {
+                DayPart.MORNING: "Доброе утро, любимая)",
+                DayPart.DAY: "Добрый день, любимая)",
+                DayPart.EVENING: "Добрый вечер, любимая)",
+                DayPart.NIGHT: "Доброй ночи, любимая)",
+            }[part]
         options = {
             DayPart.MORNING: [
                 f"Доброе утро, {name}! {e('sun')}",
