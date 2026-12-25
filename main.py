@@ -164,11 +164,17 @@ async def main() -> int:
 
     exit_code = 0
     try:
+        logger.info("Проверка Telegram")
         me = await bot.get_me()
         logger.info("Бот запущен: @%s", me.username)
+        logger.info("Запись события: ")
         await events.log("system", f"Бот запущен (@{me.username})")
+        logger.info("Установка команд...")
         await bot.set_my_commands(COMMANDS)
+
+        logger.info("Запуск планировщика...")
         scheduler.start()
+        logger.info("Запуск polling...")
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     except TelegramUnauthorizedError:
         logger.error("Telegram отклонил BOT_TOKEN. Проверьте токен в .env (получить новый: @BotFather → /token).")

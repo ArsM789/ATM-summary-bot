@@ -23,7 +23,7 @@ from services.seasonal import (
     is_new_year_season,
     format_countdown,
 )
-from services.time_service import DayPart, day_part, format_date, weekday_name
+from services.time_service import DayPart, WEEKDAYS_ACC, day_part, format_date, weekday_name
 from services.weather_models import WeatherReport, describe_code
 from services.schedule_parser import format_day_quote, total_lessons
 from utils.formatting import (
@@ -115,15 +115,20 @@ class SummaryGenerator:
 
         if ctx.report is not None:
             advice = advise(self._facts(ctx.report, focus))
+            blocks.append("<b>Погода и одежда</b>")
             blocks.append(self._weather_card(uid, ctx, focus, advice))
         else:
-            blocks.append("Погода сейчас недоступна.")
+            city = esc(ctx.user.city)
+            blocks.append(
+                "<b>Погода и одежда</b>\n"
+                f"Погода сейчас недоступна. Проверь прогноз для города {city} позже."
+            )
 
-        lessons_block, _, _ = self._lessons_block(uid, focus, ctx.schedule)
+        lessons_block, mode, total = self._lessons_block(uid, focus, ctx.schedule)
         blocks.append(lessons_block)
         if ctx.next_event is not None and not focus.is_tomorrow:
             blocks.append(self._event_block(ctx.next_event))
-        # Без декоративной концовки: в сводке остаются только полезные данные.
+        blocks.append(self._closing(uid, focus, mode, total, None))
 
         if is_new_year_season(focus.focus_date):
             countdown = get_new_year_countdown(focus.focus_date)
@@ -140,10 +145,12 @@ class SummaryGenerator:
             raise ValueError(f"Неизвестный режим погодного ответа: {mode!r}")
 
         focus = resolve_focus(ctx.now)
+        day_label = "Завтра" if focus.is_tomorrow else "Сегодня"
+        city = esc(ctx.user.city)
         if ctx.report is None:
             if mode == "clothing":
-                return "Не могу надёжно подобрать одежду: прогноз сейчас недоступен."
-            return "Погода сейчас недоступна."
+                return f"Не могу надёжно подобрать одежду: прогноз для {city} сейчас недоступен."
+            return f"Погода для {city} сейчас недоступна. Попробуй запросить её немного позже."
 
         advice = advise(self._facts(ctx.report, focus))
         report = ctx.report
@@ -153,17 +160,21 @@ class SummaryGenerator:
         if forecast is not None:
             headline += f", {fmt_span(forecast.temp_min, forecast.temp_max)}"
 
+        title = {
+            "weather": f"Погода · {day_label}",
+            "clothing": f"Что надеть · {day_label}",
+            "both": f"Погода и одежда · {day_label}",
+        }[mode]
         lines = [f"{sky.emoji} <b>{headline}</b>"]
-
-        if not focus.is_tomorrow:
-            lines.append(f"<i>Ощущается как {fmt_temp(report.current.apparent)}</i>")
-        elif forecast is not None and forecast.apparent_min is not None and forecast.apparent_max is not None:
-            lines.append(f"<i>Ощущается как {fmt_span(forecast.apparent_min, forecast.apparent_max)}</i>")
 
         if mode in {"weather", "both"}:
             details: list[str] = []
             if not focus.is_tomorrow:
-                details.append(f"Сейчас {fmt_temp(report.current.temp)}")
+                current = report.current
+                current_text = f"Сейчас {fmt_temp(current.temp)}"
+                if abs(current.apparent - current.temp) >= 2:
+                    current_text += f" (ощущается как {fmt_temp(current.apparent)})"
+                details.append(current_text)
             facts = advice.facts
             if facts.hours_count and facts.max_wind >= 6:
                 wind = f"{self._emo('wind')} ветер {fmt_speed(facts.max_wind)}"
@@ -187,7 +198,7 @@ class SummaryGenerator:
         if mode in {"clothing", "both"}:
             lines.extend(self._clothing_lines(ctx.user.telegram_id, advice))
 
-        return "\n".join(lines)
+        return f"<b>{title}</b> · {city}\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
 
 
     # ----------------------------- выбор вариантов -----------------------------
@@ -252,18 +263,15 @@ class SummaryGenerator:
         head = capitalize_first(sky.text)
         if forecast is not None:
             head += f", {fmt_span(forecast.temp_min, forecast.temp_max)}"
-        lines = [f"{sky.emoji} <b>{head}</b>"]
+        lines = [f"{sky.emoji} <b>{head}</b> · {esc(ctx.user.city)}"]
 
         details: list[str] = []
         if not focus.is_tomorrow:
             cur = report.current
-            details.append(f"Сейчас {fmt_temp(cur.temp)}")
-            lines.append(f"<i>Ощущается как {fmt_temp(cur.apparent)}</i>")
-        else:
-            apparent_min = forecast.apparent_min if forecast else None
-            apparent_max = forecast.apparent_max if forecast else None
-            if apparent_min is not None and apparent_max is not None:
-                lines.append(f"<i>Ощущается как {fmt_span(apparent_min, apparent_max)}</i>")
+            now_part = f"Сейчас {fmt_temp(cur.temp)}"
+            if abs(cur.apparent - cur.temp) >= 2:
+                now_part += f" (ощущается как {fmt_temp(cur.apparent)})"
+            details.append(now_part)
         if facts.hours_count and facts.max_wind >= 6:
             wind = f"Ветер {fmt_speed(facts.max_wind)}"
             if facts.max_gust - facts.max_wind >= 4:
@@ -279,30 +287,18 @@ class SummaryGenerator:
         if details:
             lines.append(" · ".join(details))
 
-        lines.extend(self._clothing_lines(uid, advice, compact=True))
+        lines.extend(self._clothing_lines(uid, advice))
         return "\n".join(lines)
 
-    def _clothing_lines(
-        self, uid: int, advice: ClothingAdvice, *, compact: bool = False
-    ) -> list[str]:
-        """Формирует рекомендации по одежде; для общей сводки использует короткий вариант."""
+    def _clothing_lines(self, uid: int, advice: ClothingAdvice) -> list[str]:
+        """Одежда короткими строками: что надеть (всё нужное в одной строке), что взять, по желанию, одно предупреждение."""
         o = advice.outfit
         wear = self._short_wear(o, advice.level)
         take = o.texts((EXTRAS,), optional=False)
-
-        if compact:
-            lines: list[str] = []
-            if wear:
-                lines.append(f"Надеть: <b>{join_ru(wear[:3])}</b>")
-            if take:
-                lines.append(f"Взять: <b>{join_ru(take)}</b>")
-            if not lines:
-                lines.append("Одежду можно выбрать по погоде.")
-            return lines
-
         maybe = o.texts((OUTER, CORE, LEGS, FEET, HEAD, HANDS, NECK), optional=True)
         maybe_take = o.texts((EXTRAS,), optional=True)
-        lines = []
+
+        lines: list[str] = []
         if wear:
             lines.append(f"Рекомендуем надеть: <b>{join_ru(wear[:4])}</b>")
         if take:
@@ -346,18 +342,24 @@ class SummaryGenerator:
         self, uid: int, focus: Focus, schedule: Mapping[int, Sequence[LessonItem]]
     ) -> tuple[str, str, int]:
         """Возвращает блок расписания, режим дня и количество уроков."""
+        when = self._day_word(focus)
         weekday_index = focus.focus_date.weekday()
 
         if weekday_index >= 5:
-            return "🏖 Выходной — уроков нет.", "weekend", 0
+            return f"<b>Расписание</b>\n{when} выходной — уроков нет.", "weekend", 0
 
         items = list(schedule.get(weekday_index, ()))
         if not items:
-            return "Расписание пока не заполнено.", "empty", 0
+            return (
+                "<b>Расписание</b>\n"
+                f"Расписание на {WEEKDAYS_ACC[weekday_index]} пока не заполнено.",
+                "empty", 0,
+            )
 
         total = total_lessons(items)
         lp = lessons_phrase(total)
-        return f"📚 <b>{lp}</b>\n{format_day_quote(items)}", "school", total
+        head = f"{when} по расписанию <b>{lp}</b>:"
+        return f"<b>Расписание</b>\n{head}\n{format_day_quote(items)}", "school", total
 
     # ----------------------------- концовка
     def _closing(self, uid: int, focus: Focus, mode: str, total: int, name: str | None) -> str:
