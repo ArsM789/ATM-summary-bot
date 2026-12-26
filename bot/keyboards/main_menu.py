@@ -1,9 +1,8 @@
 """Главное меню (постоянная reply-клавиатура) и кнопка под сводкой."""
 from __future__ import annotations
 
-from aiogram.types import InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
 
-from bot.keyboards.common import button
 from bot.keyboards.nav import nav_row
 
 BTN_SUMMARY = "🌤 Сводка"
@@ -31,5 +30,15 @@ def main_menu() -> ReplyKeyboardMarkup:
     )
 
 
-def summary_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[button("🔄 Обновить", "summary:refresh", style="primary")], nav_row()])
+def summary_keyboard(app_url: str | None = None) -> InlineKeyboardMarkup:
+    """Кнопка открытия расписания показывается только зарегистрированным ученикам."""
+    rows: list[list[InlineKeyboardButton]] = []
+    if app_url:
+        rows.append([
+            InlineKeyboardButton(
+                text="📱 Посмотреть в приложении",
+                web_app=WebAppInfo(url=app_url),
+            )
+        ])
+    rows.append(nav_row())
+    return InlineKeyboardMarkup(inline_keyboard=rows)
