@@ -85,7 +85,8 @@ class SchoolNotificationTests(unittest.IsolatedAsyncioTestCase):
             return SendResult(SendStatus.SENT)
 
         dispatcher = SchoolUpdateDispatcher(
-            object(), self.db, self.users, self.log, send=fake_send
+            object(), self.db, self.users, self.log,
+            app_url="https://example.test/deylo/", send=fake_send,
         )
         first = await dispatcher.run_once()
         second = await dispatcher.run_once()
@@ -100,6 +101,13 @@ class SchoolNotificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Упражнения 1–5", messages)
         self.assertIn("Зачёт по карте", messages)
         self.assertIn("2026-12-29", messages)
+        schedule_message = next(item for item in sent if "Расписание изменилось" in item[1])
+        self.assertEqual(
+            schedule_message[2].inline_keyboard[0][0].web_app.url,
+            "https://example.test/deylo/?screen=schedule",
+        )
+        homework_message = next(item for item in sent if "Новое домашнее задание" in item[1])
+        self.assertIsNone(homework_message[2])
 
     async def test_one_failed_recipient_does_not_block_other_students_or_later_events(self):
         await self.users.get_or_create(202, "Second")
