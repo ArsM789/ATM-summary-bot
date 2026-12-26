@@ -13,7 +13,7 @@ uvicorn api.app:app --host 127.0.0.1 --port 8000 --reload
 
 OpenAPI documentation: `http://127.0.0.1:8000/docs`.
 
-For deployment, put the API behind HTTPS and a reverse proxy. Do not expose the development server directly. Set `MINIAPP_ALLOWED_ORIGINS` to an exact comma-separated list of frontend origins. The API and bot must point to the same persistent database file.
+For deployment, put the API behind HTTPS and a reverse proxy. Do not expose the development server directly. Set `MINIAPP_ALLOWED_ORIGINS` to an exact comma-separated list of frontend origins. Set `MINIAPP_URL` to the frontend URL; the bot appends `?screen=schedule` for timetable buttons. The API and bot must point to the same persistent database file.
 
 ## Authentication
 
@@ -54,6 +54,9 @@ Every task query and mutation is scoped to the authenticated user. The Telegram 
 - `PATCH /api/v1/homework/{homework_id}/status`
 - `GET /api/v1/grades`
 - `GET /api/v1/grades/{grade_id}`
+- `GET /api/v1/assessments` — upcoming class-wide assessments and tests.
+- `POST /api/v1/assessments` — publish an assessment (ADMIN_ID only); insertion creates a class notification.
+- `GET /api/v1/school/updates?after_id=0` — class-scoped change feed for the Mini App.
 
 ### Synchronization status and development reload
 - `GET /api/v1/sync/status` — current user's profile, timetable, homework and grade sync state.
@@ -61,7 +64,11 @@ Every task query and mutation is scoped to the authenticated user. The Telegram 
 
 Each sync item exposes `status` (`idle`, `running`, `success`, `error` or `unavailable`), `is_loading`, `retryable`, `last_synced_at`, `last_error` and `updated_at`. The frontend can poll this endpoint while `is_loading=true`, show the last successful data during a refresh, and offer a retry when `retryable=true`. A successful reload is idempotent: it does not duplicate demo lessons, homework or grades, and it preserves the student's per-homework completion status.
 
-Schedule and homework are class-scoped. Homework completion status is stored per student. Grades are always filtered by the authenticated student's Telegram ID and cannot be requested for another student.
+Schedule, homework, assessments and school updates are class-scoped. Homework completion status is stored per student. Grades are always filtered by the authenticated student's Telegram ID and cannot be requested for another student.
+
+Database migration 13 adds class assessments and durable school-change events. SQLite triggers record timetable changes, new/updated homework and assessment changes. The bot's school-update dispatcher delivers these events to registered students with per-user deduplication and retry state. Timetable imports are debounced per class to avoid one message per lesson row. Demo fixture rows do not generate notifications.
+
+The assessment API accepts types such as контрольная, самостоятельная, сочинение, тест, опрос and зачёт по карте. The Mini App can use the assessment list and school update feed to render warning cards; the frontend must implement that presentation and handle the `screen=schedule` launch query parameter.
 
 A school profile must reference a school, class and academic year already present in the database. The database is not populated with guessed classes or timetable records. Until an approved school-system integration or a verified import process is connected, these endpoints return only records deliberately loaded into Deylo.
 
