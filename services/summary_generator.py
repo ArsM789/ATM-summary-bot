@@ -23,7 +23,7 @@ from services.seasonal import (
     is_new_year_season,
     format_countdown,
 )
-from services.time_service import DayPart, WEEKDAYS_ACC, day_part, format_date, weekday_name
+from services.time_service import DayPart, day_part, format_date, weekday_name
 from services.weather_models import WeatherReport, describe_code
 from services.schedule_parser import format_day_quote, total_lessons
 from utils.formatting import (
@@ -155,17 +155,15 @@ class SummaryGenerator:
 
         lines = [f"{sky.emoji} <b>{headline}</b>"]
 
+        if not focus.is_tomorrow:
+            lines.append(f"<i>Ощущается как {fmt_temp(report.current.apparent)}</i>")
+        elif forecast is not None and forecast.apparent_min is not None and forecast.apparent_max is not None:
+            lines.append(f"<i>Ощущается как {fmt_span(forecast.apparent_min, forecast.apparent_max)}</i>")
+
         if mode in {"weather", "both"}:
             details: list[str] = []
             if not focus.is_tomorrow:
-                current = report.current
-                details.append(f"Сейчас {fmt_temp(current.temp)}")
-                lines.append(f"<i>Ощущается как {fmt_temp(current.apparent)}</i>")
-            else:
-                apparent = forecast.apparent_min if forecast else None
-                apparent_max = forecast.apparent_max if forecast else None
-                if apparent is not None and apparent_max is not None:
-                    lines.append(f"<i>Ощущается как {fmt_span(apparent, apparent_max)}</i>")
+                details.append(f"Сейчас {fmt_temp(report.current.temp)}")
             facts = advice.facts
             if facts.hours_count and facts.max_wind >= 6:
                 wind = f"{self._emo('wind')} ветер {fmt_speed(facts.max_wind)}"
@@ -348,7 +346,6 @@ class SummaryGenerator:
         self, uid: int, focus: Focus, schedule: Mapping[int, Sequence[LessonItem]]
     ) -> tuple[str, str, int]:
         """Возвращает блок расписания, режим дня и количество уроков."""
-        when = self._day_word(focus)
         weekday_index = focus.focus_date.weekday()
 
         if weekday_index >= 5:
