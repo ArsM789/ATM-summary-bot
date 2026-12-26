@@ -198,3 +198,15 @@ class SchoolUpdateResponse(BaseModel):
 class SchoolUpdateListResponse(BaseModel):
     items: list[SchoolUpdateResponse]
     next_after_id: int
+
+
+class AssessmentCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    class_id: int = Field(gt=0)
+    academic_year_id: int = Field(gt=0)
+    subject_id: int = Field(gt=0)
+    assessment_type: str = Field(min_length=1, max_length=60)
+    title: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2_000)
+    scheduled_date: str = Field(pattern=r"^\\d{4}-\\d{2}-\\d{2}$")
