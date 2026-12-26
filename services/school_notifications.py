@@ -22,19 +22,19 @@ ASSESSMENT_ICONS = {
     "сочинение": "📄",
     "тест": "📋",
     "опрос": "❓",
-    "зачёт": "🎓",
-    "зачет": "🎓",
     "зачёт по карте": "🗺️",
     "зачет по карте": "🗺️",
+    "зачёт": "🎓",
+    "зачет": "🎓",
 }
 
 
 class SchoolUpdateDispatcher:
     """Deliver class timetable, homework and assessment changes to registered students.
 
-    Each event advances the global cursor only after every eligible recipient is either
-    sent or known to have blocked the bot. Failed sends remain at the cursor and retry
-    through NotificationLogRepository without duplicating successful deliveries.
+    The global cursor advances after each event so one unreachable recipient cannot
+    block notifications for every class. Failed/stale per-user deliveries are retried
+    separately; successful recipients are deduplicated by NotificationLogRepository.
     """
 
     def __init__(
@@ -73,13 +73,31 @@ class SchoolUpdateDispatcher:
             for event in events:
                 outcome = await self._deliver_event(event)
                 results[outcome] += 1
-                if outcome != "sent":
-                    break
+                # A transient failure for one recipient must not block other classes.
+                # Failed/stale sends are retried independently below.
                 await self._db.execute(
                     "UPDATE school_notification_cursor SET last_event_id = ? WHERE id = 1 AND last_event_id = ?",
                     (int(event["id"]), last_id),
                 )
                 last_id = int(event["id"])
+
+            retry_events = await self._db.fetchall(
+                """SELECT DISTINCT e.*
+                   FROM school_change_events e
+                   JOIN notification_log n
+                     ON n.notification_type = ?
+                    AND n.slot = 'event:' || e.id
+                   WHERE n.status IN ('failed', 'sending')
+                     AND n.attempts < 3
+                     AND n.updated_ts <= CAST(strftime('%s', 'now') AS INTEGER)
+                         - CASE n.status WHEN 'failed' THEN 60 ELSE 300 END
+                   ORDER BY e.id
+                   LIMIT 100""",
+                (NOTIFICATION_TYPE,),
+            )
+            for event in retry_events:
+                outcome = await self._deliver_event(event)
+                results[f"retry_{outcome}"] += 1
         return results
 
     async def _deliver_event(self, event) -> str:
@@ -109,6 +127,12 @@ class SchoolUpdateDispatcher:
                     user_id, NOTIFICATION_TYPE, f"event:{event['id']}", event_date
                 )
                 if previous is not None and previous["status"] in {"sent", "blocked"}:
+                    continue
+                if previous is not None and previous["attempts"] >= 3:
+                    logger.error(
+                        "School notification %s exhausted retries for user %s",
+                        event["id"], user_id,
+                    )
                     continue
                 return "deferred"
 
