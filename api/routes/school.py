@@ -9,6 +9,9 @@ from api.dependencies import AuthenticatedSession, get_authenticated_session
 from api.schemas import (
     GradeListResponse,
     GradeResponse,
+    AssessmentResponse,
+    SchoolUpdateResponse,
+    SchoolUpdateListResponse,
     HomeworkListResponse,
     HomeworkResponse,
     HomeworkStatusRequest,
@@ -264,3 +267,72 @@ async def get_grade(
     if item is None:
         raise HTTPException(status_code=404, detail="Оценка не найдена")
     return grade_response(item)
+
+
+@router.get("/assessments", response_model=list[AssessmentResponse])
+async def list_assessments(
+    request: Request,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    session: AuthenticatedSession = Depends(get_authenticated_session),
+) -> list[AssessmentResponse]:
+    profile = await request.app.state.registration.get_profile(session.user.telegram_id)
+    if profile is None:
+        raise HTTPException(status_code=409, detail="Сначала выбери школу и класс в регистрации")
+    clauses = ["a.class_id = ?", "a.academic_year_id = ?"]
+    params: list[object] = [profile.class_id, profile.academic_year_id]
+    if date_from is not None:
+        clauses.append("a.scheduled_date >= ?")
+        params.append(date_from.isoformat())
+    if date_to is not None:
+        clauses.append("a.scheduled_date <= ?")
+        params.append(date_to.isoformat())
+    rows = await request.app.state.database.fetchall(
+        f"""SELECT a.id, s.name AS subject, a.assessment_type, a.title,
+                   a.description, a.scheduled_date
+            FROM class_assessments a
+            JOIN subjects s ON s.id = a.subject_id
+            WHERE {' AND '.join(clauses)}
+            ORDER BY a.scheduled_date, a.id
+            LIMIT 100""",
+        params,
+    )
+    return [
+        AssessmentResponse(
+            id=int(row["id"]), subject=row["subject"],
+            assessment_type=row["assessment_type"], title=row["title"],
+            description=row["description"], scheduled_date=row["scheduled_date"],
+        )
+        for row in rows
+    ]
+
+
+@router.get("/school/updates", response_model=SchoolUpdateListResponse)
+async def list_school_updates(
+    request: Request,
+    after_id: int = Query(default=0, ge=0),
+    limit: int = Query(default=30, ge=1, le=100),
+    session: AuthenticatedSession = Depends(get_authenticated_session),
+) -> SchoolUpdateListResponse:
+    profile = await request.app.state.registration.get_profile(session.user.telegram_id)
+    if profile is None:
+        raise HTTPException(status_code=409, detail="Сначала выбери школу и класс в регистрации")
+    rows = await request.app.state.database.fetchall(
+        """SELECT id, event_type, subject, title, description, event_date,
+                  assessment_type, created_at
+           FROM school_change_events
+           WHERE class_id = ? AND academic_year_id = ? AND id > ?
+           ORDER BY id LIMIT ?""",
+        (profile.class_id, profile.academic_year_id, after_id, limit),
+    )
+    items = [
+        SchoolUpdateResponse(
+            id=int(row["id"]), event_type=row["event_type"], subject=row["subject"],
+            title=row["title"], description=row["description"], event_date=row["event_date"],
+            assessment_type=row["assessment_type"], created_at=row["created_at"],
+        )
+        for row in rows
+    ]
+    return SchoolUpdateListResponse(
+        items=items, next_after_id=items[-1].id if items else after_id
+    )
