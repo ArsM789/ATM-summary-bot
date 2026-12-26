@@ -209,4 +209,4 @@ class AssessmentCreateRequest(BaseModel):
     assessment_type: str = Field(min_length=1, max_length=60)
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2_000)
-    scheduled_date: str = Field(pattern=r"^\\d{4}-\\d{2}-\\d{2}$")
+    scheduled_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
