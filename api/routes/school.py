@@ -6,10 +6,12 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from api.dependencies import AuthenticatedSession, get_authenticated_session
+from config import is_admin
 from api.schemas import (
     GradeListResponse,
     GradeResponse,
     AssessmentResponse,
+    AssessmentCreateRequest,
     SchoolUpdateResponse,
     SchoolUpdateListResponse,
     HomeworkListResponse,
@@ -305,6 +307,41 @@ async def list_assessments(
         )
         for row in rows
     ]
+
+
+
+@router.post("/assessments", response_model=AssessmentResponse, status_code=201)
+async def create_assessment(
+    payload: AssessmentCreateRequest,
+    request: Request,
+    session: AuthenticatedSession = Depends(get_authenticated_session),
+) -> AssessmentResponse:
+    settings = request.app.state.settings
+    if not is_admin(session.user.telegram_id, settings.admin_id):
+        raise HTTPException(status_code=403, detail="Недостаточно прав")
+    valid = await request.app.state.database.fetchone(
+        """SELECT s.name AS subject
+           FROM classes c JOIN subjects s ON s.id = ?
+           WHERE c.id = ? AND c.academic_year_id = ?
+             AND c.school_id = s.school_id AND c.is_active = 1""",
+        (payload.subject_id, payload.class_id, payload.academic_year_id),
+    )
+    if valid is None:
+        raise HTTPException(status_code=422, detail="Класс, учебный год или предмет не связаны")
+    cursor = await request.app.state.database.execute(
+        """INSERT INTO class_assessments
+           (class_id, academic_year_id, subject_id, assessment_type, title,
+            description, scheduled_date, source)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'manual')""",
+        (payload.class_id, payload.academic_year_id, payload.subject_id,
+         payload.assessment_type.strip(), payload.title.strip(),
+         payload.description, payload.scheduled_date),
+    )
+    return AssessmentResponse(
+        id=cursor, subject=valid["subject"], assessment_type=payload.assessment_type.strip(),
+        title=payload.title.strip(), description=payload.description,
+        scheduled_date=payload.scheduled_date,
+    )
 
 
 @router.get("/school/updates", response_model=SchoolUpdateListResponse)
