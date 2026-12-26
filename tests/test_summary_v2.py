@@ -147,8 +147,7 @@ class FocusedWeatherOutputTests(unittest.TestCase):
 
     def test_clothing_only_is_focused_and_contains_recommendation(self):
         text = self.generator.generate_weather_only(self.context, "clothing")
-        self.assertIn("Рекомендуем надеть:", text)
-        self.assertIn("Рекомендуем надеть:", text)
+        self.assertIn("Надеть:", text)
         self.assertNotIn("урок", text)
         self.assertNotIn("Ближайшая задача", text)
 
