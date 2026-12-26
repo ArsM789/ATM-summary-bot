@@ -328,17 +328,19 @@ async def create_assessment(
     )
     if valid is None:
         raise HTTPException(status_code=422, detail="Класс, учебный год или предмет не связаны")
-    cursor = await request.app.state.database.execute(
-        """INSERT INTO class_assessments
-           (class_id, academic_year_id, subject_id, assessment_type, title,
-            description, scheduled_date, source)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'manual')""",
-        (payload.class_id, payload.academic_year_id, payload.subject_id,
-         payload.assessment_type.strip(), payload.title.strip(),
-         payload.description, payload.scheduled_date),
-    )
+    async with request.app.state.database.transaction() as conn:
+        cursor = await conn.execute(
+            """INSERT INTO class_assessments
+               (class_id, academic_year_id, subject_id, assessment_type, title,
+                description, scheduled_date, source)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'manual')""",
+            (payload.class_id, payload.academic_year_id, payload.subject_id,
+             payload.assessment_type.strip(), payload.title.strip(),
+             payload.description, payload.scheduled_date),
+        )
+        assessment_id = int(cursor.lastrowid)
     return AssessmentResponse(
-        id=cursor, subject=valid["subject"], assessment_type=payload.assessment_type.strip(),
+        id=assessment_id, subject=valid["subject"], assessment_type=payload.assessment_type.strip(),
         title=payload.title.strip(), description=payload.description,
         scheduled_date=payload.scheduled_date,
     )
