@@ -247,24 +247,22 @@ class SummaryGenerator:
         return "Завтра" if focus.is_tomorrow else "Сегодня"
 
     def _weather_card(self, uid: int, ctx: SummaryContext, focus: Focus, advice: ClothingAdvice) -> str:
-        """Компактный погодный блок: прогноз, важные условия и рекомендация по одежде."""
+        """Погода: короткое описание, температура в цитате, минимум одежды."""
         facts = advice.facts
         report = ctx.report
         assert report is not None
         sky = describe_code(facts.dominant_code)
         forecast = report.day(focus.focus_date)
 
-        head = capitalize_first(sky.text)
-        if forecast is not None:
-            head += f", {fmt_span(forecast.temp_min, forecast.temp_max)}"
-        lines = [f"{sky.emoji} <b>{head}</b> · {esc(ctx.user.city)}"]
-
+        lines = [f"{sky.emoji} <b>{capitalize_first(sky.text)}</b>"]
         details: list[str] = []
+        if forecast is not None:
+            details.append(fmt_span(forecast.temp_min, forecast.temp_max))
         if not focus.is_tomorrow:
             cur = report.current
             now_part = f"Сейчас {fmt_temp(cur.temp)}"
             if abs(cur.apparent - cur.temp) >= 2:
-                now_part += f" · <i>Ощущается как {fmt_temp(cur.apparent)}</i>"
+                now_part += f" · ощущается как {fmt_temp(cur.apparent)}"
             details.append(now_part)
         if facts.hours_count and facts.max_wind >= 6:
             wind = f"Ветер {fmt_speed(facts.max_wind)}"
@@ -279,36 +277,23 @@ class SummaryGenerator:
         elif prob is not None and prob >= 20:
             details.append(f"До {round_half_up(prob)}% осадков")
         if details:
-            lines.append(" · ".join(details))
+            lines.append("<blockquote>" + " · ".join(details) + "</blockquote>")
 
         lines.extend(self._clothing_lines(uid, advice))
         return "\n".join(lines)
 
     def _clothing_lines(self, uid: int, advice: ClothingAdvice) -> list[str]:
-        """Одежда короткими строками: что надеть (всё нужное в одной строке), что взять, по желанию, одно предупреждение."""
+        """Одна короткая рекомендация: основная одежда и только необходимое дополнение."""
+        del uid
         o = advice.outfit
         wear = self._short_wear(o, advice.level)
         take = o.texts((EXTRAS,), optional=False)
-        maybe = o.texts((OUTER, CORE, LEGS, FEET, HEAD, HANDS, NECK), optional=True)
-        maybe_take = o.texts((EXTRAS,), optional=True)
-
-        lines: list[str] = []
+        parts: list[str] = []
         if wear:
-            lines.append(f"Надеть: <b>{join_ru(wear[:4])}</b>")
+            parts.append(f"Надеть: <b>{join_ru(wear[:2])}</b>")
         if take:
-            lines.append(f"Взять: <b>{join_ru(take)}</b>")
-        extra: list[str] = []
-        if maybe:
-            extra.append("Можно добавить: " + join_ru(maybe[:2]))
-        if maybe_take:
-            extra.append("При необходимости взять " + join_ru(maybe_take))
-        if extra:
-            lines.append("; ".join(extra) + ".")
-        if o.warnings:
-            lines.append(f"Важно: {capitalize_first(o.warnings[0])}")
-        if not lines:
-            lines.append("Одежду можно выбрать по текущим условиям.")
-        return lines
+            parts.append(f"взять <b>{join_ru(take[:1])}</b>")
+        return [" · ".join(parts)] if parts else []
 
     @staticmethod
     def _short_wear(o, level: Thermal) -> list[str]:
