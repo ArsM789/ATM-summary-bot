@@ -42,6 +42,8 @@ class SummaryDispatcher:
         *, concurrency: int = 5, reply_markup: Any = None,
         send: Callable[..., Awaitable[Any]] = send_message_safe,
         events: EventLog | None = None,
+        registration: Any = None,
+        app_url: str | None = None,
     ) -> None:
         self._bot = bot
         self._users = users
@@ -52,6 +54,8 @@ class SummaryDispatcher:
         self._reply_markup = reply_markup
         self._send = send
         self._events = events or NullEventLog()
+        self._registration = registration
+        self._app_url = app_url
 
     async def run_once(self, now_utc: datetime | None = None) -> Counter:
         """Один проход планировщика: найти, кому пора, и отправить (ограниченно параллельно)."""
@@ -137,8 +141,19 @@ class SummaryDispatcher:
             await self._log.finish(claim.log_id, "failed", "weather_unavailable", now_ts=now_ts)
             return Outcome.DEFERRED  # на последней попытке отправим сводку без погоды
 
-        # 4. Отправка в личный чат пользователя.
-        sent = await self._send(self._bot, user_id, result.text, reply_markup=self._reply_markup)
+        # 4. Кнопка Mini App доступна только пользователям с активным школьным профилем.
+        reply_markup = self._reply_markup
+        if self._registration is not None and self._app_url:
+            try:
+                profile = await self._registration.get_profile(user_id)
+                from bot.keyboards.main_menu import summary_keyboard
+                app_url = f"{self._app_url}?screen=schedule" if profile else None
+                reply_markup = summary_keyboard(app_url)
+            except Exception:
+                logger.exception("Не удалось подготовить кнопку Mini App для пользователя %s", user_id)
+
+        # 5. Отправка в личный чат пользователя.
+        sent = await self._send(self._bot, user_id, result.text, reply_markup=reply_markup)
 
         # 5. Результат — в БД.
         if sent.status is SendStatus.SENT:
