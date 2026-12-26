@@ -116,6 +116,7 @@ class SchoolUpdateDispatcher:
         text = self._format_event(event)
         keyboard = self._keyboard(event["event_type"])
         event_date = (event["created_at"] or "school")[:10]
+        had_failures = False
         for target in targets:
             user_id = int(target["telegram_id"])
             claim = await self._log.claim(
@@ -134,7 +135,8 @@ class SchoolUpdateDispatcher:
                         event["id"], user_id,
                     )
                     continue
-                return "deferred"
+                had_failures = True
+                continue
 
             sent = await self._send(
                 self._bot, user_id, text, reply_markup=keyboard
@@ -151,8 +153,9 @@ class SchoolUpdateDispatcher:
                 "School notification %s failed for %s: %s",
                 event["id"], user_id, sent.error,
             )
-            return "failed"
-        return "sent"
+            had_failures = True
+            continue
+        return "failed" if had_failures else "sent"
 
     def _keyboard(self, event_type: str) -> InlineKeyboardMarkup | None:
         if not self._app_url or event_type != "schedule_changed":
