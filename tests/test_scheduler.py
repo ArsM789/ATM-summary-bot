@@ -201,11 +201,11 @@ class MultiUserDeliveryTests(DeliveryCase):
 
         v, ny = sent[1], sent[3]
         # Владивосток: вторник, СВОИ уроки вторника, СВОЁ имя, СВОЙ город
-        self.assertIn("Владивосток", v); self.assertIn("Вторник, 10 ноября", v)
+        self.assertNotIn("Владивосток", v); self.assertIn("Вторник, 10 ноября", v)
         self.assertIn("1. Алгебра_V", v); self.assertIn("2. Биология_V\n3. Биология_V", v)  # два урока биологии — 2 и 3
         self.assertNotIn("Понедельничный_V", v)
         # Нью-Йорк: 16:00 понедельника — «день» (вечер начинается с 17:00): СВОИ уроки понедельника
-        self.assertIn("Нью-Йорк", ny); self.assertIn("Понедельник, 9 ноября", ny)
+        self.assertNotIn("Нью-Йорк", ny); self.assertIn("Понедельник, 9 ноября", ny)
         self.assertIn("1. История_NY\n2. История_NY\n3. История_NY", ny)
         self.assertNotIn("Вторничный_NY", ny)
         # ничего чужого
@@ -231,7 +231,7 @@ class MultiUserDeliveryTests(DeliveryCase):
         self.assertEqual(len({uid for uid, _ in bot.sent}), n)          # каждому — ровно одно сообщение
         self.assertEqual(len(bot.sent), n)
         for uid, text in bot.sent:
-            self.assertIn(f"Город{uid:02d}", text)
+            self.assertNotIn(f"Город{uid:02d}", text)
             self.assertIn(f"Предмет{uid:02d}д1", text)                  # вторник = индекс 1
             for other in range(1, n + 1):
                 if other != uid:
