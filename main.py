@@ -114,7 +114,9 @@ async def main() -> int:
     )
     broadcast = BroadcastService(bot, users, broadcast_repo, settings.broadcast_rate, events=events)
     dispatcher = SummaryDispatcher(
-        bot, users, schedules, notification_log, summaries, reply_markup=summary_keyboard(), events=events
+        bot, users, schedules, notification_log, summaries,
+        reply_markup=summary_keyboard(), events=events,
+        registration=school_registration, app_url=settings.miniapp_url,
     )
     reminders = EventReminderDispatcher(bot, users, user_events, notification_log, event_log=events)
     task_checkins = TaskCheckinRepository(db)
