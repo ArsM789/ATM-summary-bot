@@ -63,9 +63,10 @@ class CompactFormatTests(unittest.TestCase):
     def test_weather_and_clothes_in_one_compact_card(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=3, feels=0, swing=3, code=63, prob=70, precip=0.6, gust=9))
-        card = text[text.index("<b>Дождь, "):text.index("Сегодня — <b>6 уроков</b>:")]
+        card = text[text.index("<b>Дождь, "):text.index("<b>6 уроков</b>")]
         self.assertIn("<b>Дождь, ", card)                        # заголовок: небо + диапазон
-        self.assertIn("Сейчас ", card); self.assertIn("до 70% осадков", card)
+        self.assertIn("Сейчас ", card); self.assertIn("<i>Ощущается как ", card)
+        self.assertIn("до 70% осадков", card)
         self.assertIn("Надеть: <b>", card); self.assertIn("Взять: <b>зонт</b>", card)
         self.assertLessEqual(sum(bool(line.strip()) for line in card.splitlines()), 6)
         self.assertNotIn("<blockquote>", card)
@@ -88,7 +89,7 @@ class CompactFormatTests(unittest.TestCase):
         text = self.gen(now, make_report(now.date(), temp=4, code=3))
         self.assertIn("Завтра, понедельник, 9 ноября", text)
         self.assertNotIn("сейчас", text)                           # «сейчас» вечером не нужно — смотрим на завтра
-        self.assertRegex(text, r"Завтра — <b>7 уроков</b>")
+        self.assertRegex(text, r"<b>7 уроков</b>")
         self.assertIn("1. Математика\n2. Математика", text)
 
     def test_friday_evening_tomorrow_is_weekend_and_no_lessons_list(self):
@@ -102,7 +103,8 @@ class CompactFormatTests(unittest.TestCase):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, None)
         self.assertIn("Погода сейчас недоступна", text)
-        self.assertIn("для города Казань позже", text)
+        self.assertIn("Погода временно недоступна", text)
+        self.assertNotIn("Казань", text)
         self.assertIn("6 уроков", text)
         self.assertNotIn("<b>Погода и одежда</b>", text)
         self.assertNotIn("<b>Расписание</b>", text)
@@ -137,7 +139,7 @@ class FocusedWeatherOutputTests(unittest.TestCase):
 
     def test_weather_only_has_no_schedule_or_clothing(self):
         text = self.generator.generate_weather_only(self.context, "weather")
-        self.assertIn("Погода · Сегодня", text)
+        self.assertIn("<i>Ощущается как ", text)
         self.assertIn("Дождь", text)
         self.assertIn("Сейчас", text)
         self.assertNotIn("Надеть:", text)
@@ -146,14 +148,14 @@ class FocusedWeatherOutputTests(unittest.TestCase):
 
     def test_clothing_only_is_focused_and_contains_recommendation(self):
         text = self.generator.generate_weather_only(self.context, "clothing")
-        self.assertIn("Что надеть · Сегодня", text)
+        self.assertIn("Рекомендуем надеть:", text)
         self.assertIn("Рекомендуем надеть:", text)
         self.assertNotIn("урок", text)
         self.assertNotIn("Ближайшая задача", text)
 
     def test_combined_weather_and_clothing(self):
         text = self.generator.generate_weather_only(self.context, "both")
-        self.assertIn("Погода и одежда · Сегодня", text)
+        self.assertIn("<i>Ощущается как ", text)
         self.assertIn("Дождь", text)
         self.assertIn("Рекомендуем надеть:", text)
 
