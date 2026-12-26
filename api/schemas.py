@@ -1,7 +1,9 @@
 """Pydantic request and response schemas for the Deylo API."""
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from datetime import date
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class TelegramAuthRequest(BaseModel):
@@ -210,3 +212,20 @@ class AssessmentCreateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2_000)
     scheduled_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+    @field_validator("assessment_type", "title")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Поле не может быть пустым")
+        return value
+
+    @field_validator("scheduled_date")
+    @classmethod
+    def validate_calendar_date(cls, value: str) -> str:
+        try:
+            date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("Ожидается существующая дата в формате YYYY-MM-DD") from exc
+        return value
