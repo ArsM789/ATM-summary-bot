@@ -151,8 +151,6 @@ class SummaryGenerator:
         sky = describe_code(advice.facts.dominant_code)
         forecast = report.day(focus.focus_date)
         headline = capitalize_first(sky.text)
-        if forecast is not None:
-            headline += f", {fmt_span(forecast.temp_min, forecast.temp_max)}"
 
         title = {
             "weather": f"Погода · {day_label}",
@@ -163,6 +161,8 @@ class SummaryGenerator:
 
         if mode in {"weather", "both"}:
             details: list[str] = []
+            if forecast is not None:
+                details.append(fmt_span(forecast.temp_min, forecast.temp_max))
             if not focus.is_tomorrow:
                 current = report.current
                 current_text = f"Сейчас {fmt_temp(current.temp)}"
@@ -187,7 +187,7 @@ class SummaryGenerator:
             elif probability is not None and probability >= 20:
                 details.append(f"☔ вероятность осадков до {round_half_up(probability)}%")
             if details:
-                lines.append(" · ".join(details))
+                lines.append("<blockquote>" + " · ".join(details) + "</blockquote>")
 
         if mode in {"clothing", "both"}:
             lines.extend(self._clothing_lines(ctx.user.telegram_id, advice))
