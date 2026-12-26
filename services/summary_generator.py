@@ -192,7 +192,7 @@ class SummaryGenerator:
         if mode in {"clothing", "both"}:
             lines.extend(self._clothing_lines(ctx.user.telegram_id, advice))
 
-        return f"<b>{title}</b> · {city}\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
+        return f"<b>{title}</b> · {city}\n\n" + "\n".join(lines)
 
 
     # ----------------------------- выбор вариантов -----------------------------
@@ -292,7 +292,7 @@ class SummaryGenerator:
         if wear:
             parts.append(f"Надеть: <b>{join_ru(wear[:2])}</b>")
         if take:
-            parts.append(f"взять <b>{join_ru(take[:1])}</b>")
+            parts.append(f"Взять: <b>{join_ru(take[:1])}</b>")
         return [" · ".join(parts)] if parts else []
 
     @staticmethod
