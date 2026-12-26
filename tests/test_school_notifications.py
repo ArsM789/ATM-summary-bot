@@ -101,6 +101,56 @@ class SchoolNotificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Зачёт по карте", messages)
         self.assertIn("2026-12-29", messages)
 
+    async def test_one_failed_recipient_does_not_block_other_students_or_later_events(self):
+        await self.users.get_or_create(202, "Second")
+        await self.registration.register(202, school_id=1, class_id=10, academic_year_id=1)
+        await self.db.execute(
+            """INSERT INTO homework
+               (class_id, academic_year_id, subject_id, assigned_date, description, source)
+               VALUES (10, 1, 1, '2026-12-26', 'Первая задача', 'manual')"""
+        )
+        failed_once = {101}
+        delivered = []
+
+        async def fake_send(bot, chat_id, text, *, reply_markup=None):
+            if chat_id in failed_once:
+                failed_once.remove(chat_id)
+                return SendResult(SendStatus.FAILED, "temporary")
+            delivered.append((chat_id, text))
+            return SendResult(SendStatus.SENT)
+
+        dispatcher = SchoolUpdateDispatcher(object(), self.db, self.users, self.log, send=fake_send)
+        first = await dispatcher.run_once()
+        self.assertEqual(first["failed"], 1)
+        self.assertEqual({uid for uid, _ in delivered}, {202})
+
+        await self.db.execute("UPDATE notification_log SET updated_ts = 0 WHERE notification_type = 'school_update'")
+        await self.db.execute(
+            """INSERT INTO homework
+               (class_id, academic_year_id, subject_id, assigned_date, description, source)
+               VALUES (10, 1, 1, '2026-12-26', 'Вторая задача', 'manual')"""
+        )
+        second = await dispatcher.run_once()
+        self.assertEqual(second["sent"], 1)
+        self.assertEqual(second["retry_sent"], 1)
+        self.assertIn((101, next(text for uid, text in delivered if uid == 101)), delivered)
+        self.assertEqual(len([1 for uid, text in delivered if "Первая задача" in text and uid == 101]), 1)
+        self.assertEqual(len([1 for uid, text in delivered if "Первая задача" in text and uid == 202]), 1)
+
+    async def test_assessment_card_uses_specific_icon_and_escapes_content(self):
+        event = {
+            "event_type": "assessment_added",
+            "subject": "Математика",
+            "assessment_type": "Зачёт по карте",
+            "title": "<script>не исполнять</script>",
+            "description": None,
+            "event_date": "2026-12-29",
+        }
+        text = SchoolUpdateDispatcher._format_event(event)
+        self.assertIn("🗺️", text)
+        self.assertIn("&lt;script&gt;", text)
+        self.assertNotIn("<script>", text)
+
     async def test_demo_seed_records_do_not_create_student_alerts(self):
         await self.db.execute(
             """INSERT INTO homework
