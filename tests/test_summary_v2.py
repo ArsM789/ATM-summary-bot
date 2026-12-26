@@ -68,7 +68,7 @@ class CompactFormatTests(unittest.TestCase):
         self.assertIn("<blockquote>", card); self.assertIn("Сейчас ", card)
         self.assertIn("ощущается как ", card)
         self.assertIn("до 70% осадков", card)
-        self.assertIn("Надеть: <b>", card); self.assertIn("взять <b>зонт</b>", card)
+        self.assertIn("Надеть: <b>", card); self.assertIn("Взять: <b>зонт</b>", card)
         self.assertLessEqual(sum(bool(line.strip()) for line in card.splitlines()), 6)
         self.assertEqual(card.count("<blockquote>"), 1)
         self.assertNotIn("👕", card)
