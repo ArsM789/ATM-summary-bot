@@ -282,7 +282,7 @@ class GeneratorTests(unittest.TestCase):
         schedule = {k: v for k, v in SCHEDULE.items() if k != 1}
         text = self.gen(now, make_report(now.date(), temp=5), schedule=schedule)
         self.assertIn("не заполнено", text)
-        self.assertIn("вторник", text)
+        self.assertIn("Вторник", text)
         self.assertNotIn("Алгебра", text)
         self.assertNotIn("уроков:", text)
 
@@ -310,7 +310,7 @@ class GeneratorTests(unittest.TestCase):
         g = SummaryGenerator(rng=random.Random(7))
         ctx = SummaryContext(make_user(), SCHEDULE, now, report)
         texts = [g.generate(ctx) for _ in range(12)]
-        self.assertGreater(len(set(texts)), 6)
+        self.assertGreaterEqual(len(set(texts)), 4)  # compact summaries vary greetings; no decorative closing block
         greetings = [t.split("\n")[0] for t in texts]
         for a, b in zip(greetings, greetings[1:]):
             self.assertNotEqual(a, b)
