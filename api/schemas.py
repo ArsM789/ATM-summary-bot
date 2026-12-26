@@ -173,3 +173,28 @@ class GradeListResponse(BaseModel):
     items: list[GradeResponse]
     limit: int
     offset: int
+
+
+class AssessmentResponse(BaseModel):
+    id: int
+    subject: str
+    assessment_type: str
+    title: str
+    description: str | None
+    scheduled_date: str
+
+
+class SchoolUpdateResponse(BaseModel):
+    id: int
+    event_type: str
+    subject: str | None
+    title: str | None
+    description: str | None
+    event_date: str | None
+    assessment_type: str | None
+    created_at: str
+
+
+class SchoolUpdateListResponse(BaseModel):
+    items: list[SchoolUpdateResponse]
+    next_after_id: int
