@@ -115,20 +115,14 @@ class SummaryGenerator:
 
         if ctx.report is not None:
             advice = advise(self._facts(ctx.report, focus))
-            blocks.append("<b>Погода и одежда</b>")
             blocks.append(self._weather_card(uid, ctx, focus, advice))
         else:
-            city = esc(ctx.user.city)
-            blocks.append(
-                "<b>Погода и одежда</b>\n"
-                f"Погода сейчас недоступна. Проверь прогноз для города {city} позже."
-            )
+            blocks.append("Погода сейчас недоступна.")
 
         lessons_block, mode, total = self._lessons_block(uid, focus, ctx.schedule)
         blocks.append(lessons_block)
         if ctx.next_event is not None and not focus.is_tomorrow:
             blocks.append(self._event_block(ctx.next_event))
-        blocks.append(self._closing(uid, focus, mode, total, None))
 
         if is_new_year_season(focus.focus_date):
             countdown = get_new_year_countdown(focus.focus_date)
@@ -173,7 +167,7 @@ class SummaryGenerator:
                 current = report.current
                 current_text = f"Сейчас {fmt_temp(current.temp)}"
                 if abs(current.apparent - current.temp) >= 2:
-                    current_text += f" (ощущается как {fmt_temp(current.apparent)})"
+                    current_text += f" · <i>Ощущается как {fmt_temp(current.apparent)}</i>"
                 details.append(current_text)
             facts = advice.facts
             if facts.hours_count and facts.max_wind >= 6:
@@ -270,7 +264,7 @@ class SummaryGenerator:
             cur = report.current
             now_part = f"Сейчас {fmt_temp(cur.temp)}"
             if abs(cur.apparent - cur.temp) >= 2:
-                now_part += f" (ощущается как {fmt_temp(cur.apparent)})"
+                now_part += f" · <i>Ощущается как {fmt_temp(cur.apparent)}</i>"
             details.append(now_part)
         if facts.hours_count and facts.max_wind >= 6:
             wind = f"Ветер {fmt_speed(facts.max_wind)}"
@@ -300,9 +294,9 @@ class SummaryGenerator:
 
         lines: list[str] = []
         if wear:
-            lines.append(f"Рекомендуем надеть: <b>{join_ru(wear[:4])}</b>")
+            lines.append(f"Надеть: <b>{join_ru(wear[:4])}</b>")
         if take:
-            lines.append(f"Также взять: <b>{join_ru(take)}</b>")
+            lines.append(f"Взять: <b>{join_ru(take)}</b>")
         extra: list[str] = []
         if maybe:
             extra.append("Можно добавить: " + join_ru(maybe[:2]))
@@ -346,12 +340,12 @@ class SummaryGenerator:
         weekday_index = focus.focus_date.weekday()
 
         if weekday_index >= 5:
-            return f"<b>Расписание</b>\n{when} выходной — уроков нет.", "weekend", 0
+            return f"{when} выходной — уроков нет.", "weekend", 0
 
         items = list(schedule.get(weekday_index, ()))
         if not items:
             return (
-                "<b>Расписание</b>\n"
+                ""
                 f"Расписание на {WEEKDAYS_ACC[weekday_index]} пока не заполнено.",
                 "empty", 0,
             )
@@ -359,7 +353,7 @@ class SummaryGenerator:
         total = total_lessons(items)
         lp = lessons_phrase(total)
         head = f"{when} по расписанию <b>{lp}</b>:"
-        return f"<b>Расписание</b>\n{head}\n{format_day_quote(items)}", "school", total
+        return f"{head}\n{format_day_quote(items)}", "school", total
 
     # ----------------------------- концовка
     def _closing(self, uid: int, focus: Focus, mode: str, total: int, name: str | None) -> str:
