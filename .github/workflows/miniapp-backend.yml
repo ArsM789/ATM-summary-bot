@@ -19,6 +19,7 @@ on:
       - "tests/test_migration_locking.py"
       - "tests/test_natural_input.py"
       - "tests/test_school_api.py"
+      - "tests/test_school_notifications.py"
       - "tests/test_school_services.py"
       - "tests/test_task_service.py"
       - "tests/test_telegram_webapp_auth.py"
@@ -50,6 +51,7 @@ jobs:
             tests.test_migration_locking \
             tests.test_natural_input \
             tests.test_school_api \
+            tests.test_school_notifications \
             tests.test_school_services \
             tests.test_school_sync_api \
             tests.test_task_service \
