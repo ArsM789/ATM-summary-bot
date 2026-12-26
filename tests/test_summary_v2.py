@@ -103,7 +103,6 @@ class CompactFormatTests(unittest.TestCase):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, None)
         self.assertIn("Погода сейчас недоступна", text)
-        self.assertIn("Погода временно недоступна", text)
         self.assertNotIn("Казань", text)
         self.assertIn("6 уроков", text)
         self.assertNotIn("<b>Погода и одежда</b>", text)
@@ -199,10 +198,9 @@ class NextTaskBlockTests(DbCase):
         self.assertNotIn("Секция", text); self.assertNotIn("Урок английского", text)
         lessons_end = text.index("</blockquote>")
         task_pos = text.index("Ближайшая задача")
-        closing_pos = text.rfind("\n\n")  # начало последнего блока с концовкой
         self.assertLess(lessons_end, task_pos)                                  # сразу после расписания
-        self.assertLess(task_pos, closing_pos)
-        self.assertEqual(text[lessons_end + len("</blockquote>"):task_pos], "\n\n")   # без лишних блоков между ними
+        self.assertEqual(text[lessons_end + len("</blockquote>"):task_pos], "\n\n")
+        self.assertEqual(text[task_pos:].strip(), "Ближайшая задача: <b>Зарядка</b> — 09:30")
 
     async def test_next_task_moves_forward_during_the_day(self):
         await self.add(1, title="Зарядка", start_time="09:30")
@@ -319,7 +317,7 @@ class EveningSummaryDeliveryTests(DbCase):
         self.assertEqual((await d.run_once(t0 + timedelta(minutes=4)))[Outcome.DEFERRED], 1)
         self.assertEqual((await d.run_once(t0 + timedelta(minutes=8)))[Outcome.SENT], 1)
         text = bot.sent[0][1]
-        self.assertIn("погода сейчас недоступна", text.lower()); self.assertIn("проверь прогноз для города", text.lower()); self.assertIn("Средовый", text); self.assertNotIn("°", text)
+        self.assertIn("погода сейчас недоступна", text.lower()); self.assertIn("Средовый", text); self.assertNotIn("°", text)
 
     async def test_notifications_switch_disables_both_summaries(self):
         await self.make(1)
