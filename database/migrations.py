@@ -16,7 +16,7 @@ import aiosqlite
 
 logger = logging.getLogger(__name__)
 
-LATEST_VERSION = 12
+LATEST_VERSION = 13
 EVENING_TIME = "18:00"  # вечерняя сводка (на завтра) по умолчанию
 
 
@@ -485,7 +485,217 @@ async def _migrate_to_12(conn: aiosqlite.Connection) -> None:
     )
 
 
-_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9, 10: _migrate_to_10, 11: _migrate_to_11, 12: _migrate_to_12}
+async def _migrate_to_13(conn: aiosqlite.Connection) -> None:
+    """Class assessments and durable change events for timetable/homework/assessment notifications."""
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS class_assessments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+            academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+            subject_id INTEGER NOT NULL REFERENCES subjects(id),
+            assessment_type TEXT NOT NULL CHECK (length(trim(assessment_type)) BETWEEN 1 AND 60),
+            title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
+            description TEXT,
+            scheduled_date TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'manual',
+            external_id TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE (source, external_id)
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_class_assessments_class_date "
+        "ON class_assessments(class_id, academic_year_id, scheduled_date, id)"
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS school_change_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+            academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+            event_type TEXT NOT NULL CHECK (event_type IN (
+                'schedule_changed','homework_added','homework_changed',
+                'assessment_added','assessment_changed','assessment_deleted'
+            )),
+            entity_id INTEGER NOT NULL,
+            subject TEXT,
+            title TEXT,
+            description TEXT,
+            event_date TEXT,
+            weekday INTEGER,
+            lesson_number INTEGER,
+            starts_at TEXT,
+            ends_at TEXT,
+            assessment_type TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_school_change_events_class_id "
+        "ON school_change_events(class_id, academic_year_id, id)"
+    )
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS school_notification_cursor (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            last_event_id INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+    await conn.execute(
+        "INSERT OR IGNORE INTO school_notification_cursor(id, last_event_id) "
+        "VALUES (1, COALESCE((SELECT MAX(id) FROM school_change_events), 0))"
+    )
+
+    # Bulk timetable imports can touch many lesson rows. Debounce them into one class alert.
+    await conn.execute(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_school_timetable_insert
+        AFTER INSERT ON class_timetable_lessons
+        WHEN NEW.source <> 'demo'
+          AND NOT EXISTS (
+              SELECT 1 FROM school_change_events
+              WHERE class_id = NEW.class_id AND event_type = 'schedule_changed'
+                AND created_at >= datetime('now', '-5 minutes')
+          )
+        BEGIN
+            INSERT INTO school_change_events
+                (class_id, academic_year_id, event_type, entity_id, subject, event_date,
+                 weekday, lesson_number, starts_at, ends_at)
+            SELECT NEW.class_id, NEW.academic_year_id, 'schedule_changed', NEW.id,
+                   s.name, NEW.valid_from, NEW.weekday, NEW.lesson_number, NEW.starts_at, NEW.ends_at
+            FROM subjects s WHERE s.id = NEW.subject_id;
+        END
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_school_timetable_update
+        AFTER UPDATE ON class_timetable_lessons
+        WHEN NEW.source <> 'demo'
+          AND (
+              OLD.subject_id <> NEW.subject_id OR OLD.weekday <> NEW.weekday
+              OR OLD.lesson_number <> NEW.lesson_number OR OLD.starts_at IS NOT NEW.starts_at
+              OR OLD.ends_at IS NOT NEW.ends_at OR OLD.room IS NOT NEW.room
+              OR OLD.valid_from IS NOT NEW.valid_from OR OLD.valid_to IS NOT NEW.valid_to
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM school_change_events
+              WHERE class_id = NEW.class_id AND event_type = 'schedule_changed'
+                AND created_at >= datetime('now', '-5 minutes')
+          )
+        BEGIN
+            INSERT INTO school_change_events
+                (class_id, academic_year_id, event_type, entity_id, subject, event_date,
+                 weekday, lesson_number, starts_at, ends_at)
+            SELECT NEW.class_id, NEW.academic_year_id, 'schedule_changed', NEW.id,
+                   s.name, NEW.valid_from, NEW.weekday, NEW.lesson_number, NEW.starts_at, NEW.ends_at
+            FROM subjects s WHERE s.id = NEW.subject_id;
+        END
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_school_timetable_delete
+        AFTER DELETE ON class_timetable_lessons
+        WHEN OLD.source <> 'demo'
+          AND NOT EXISTS (
+              SELECT 1 FROM school_change_events
+              WHERE class_id = OLD.class_id AND event_type = 'schedule_changed'
+                AND created_at >= datetime('now', '-5 minutes')
+          )
+        BEGIN
+            INSERT INTO school_change_events
+                (class_id, academic_year_id, event_type, entity_id, subject, event_date,
+                 weekday, lesson_number, starts_at, ends_at)
+            SELECT OLD.class_id, OLD.academic_year_id, 'schedule_changed', OLD.id,
+                   s.name, OLD.valid_from, OLD.weekday, OLD.lesson_number, OLD.starts_at, OLD.ends_at
+            FROM subjects s WHERE s.id = OLD.subject_id;
+        END
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_school_homework_insert
+        AFTER INSERT ON homework
+        WHEN NEW.source <> 'demo'
+        BEGIN
+            INSERT INTO school_change_events
+                (class_id, academic_year_id, event_type, entity_id, subject, description, event_date)
+            SELECT NEW.class_id, NEW.academic_year_id, 'homework_added', NEW.id,
+                   s.name, NEW.description, NEW.due_date
+            FROM subjects s WHERE s.id = NEW.subject_id;
+        END
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_school_homework_update
+        AFTER UPDATE ON homework
+        WHEN NEW.source <> 'demo'
+          AND (OLD.description IS NOT NEW.description OR OLD.due_date IS NOT NEW.due_date
+               OR OLD.subject_id <> NEW.subject_id)
+        BEGIN
+            INSERT INTO school_change_events
+                (class_id, academic_year_id, event_type, entity_id, subject, description, event_date)
+            SELECT NEW.class_id, NEW.academic_year_id, 'homework_changed', NEW.id,
+                   s.name, NEW.description, NEW.due_date
+            FROM subjects s WHERE s.id = NEW.subject_id;
+        END
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_school_assessment_insert
+        AFTER INSERT ON class_assessments
+        BEGIN
+            INSERT INTO school_change_events
+                (class_id, academic_year_id, event_type, entity_id, subject, title,
+                 description, event_date, assessment_type)
+            SELECT NEW.class_id, NEW.academic_year_id, 'assessment_added', NEW.id,
+                   s.name, NEW.title, NEW.description, NEW.scheduled_date, NEW.assessment_type
+            FROM subjects s WHERE s.id = NEW.subject_id;
+        END
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_school_assessment_update
+        AFTER UPDATE ON class_assessments
+        WHEN OLD.title IS NOT NEW.title OR OLD.description IS NOT NEW.description
+          OR OLD.scheduled_date IS NOT NEW.scheduled_date OR OLD.assessment_type IS NOT NEW.assessment_type
+          OR OLD.subject_id <> NEW.subject_id
+        BEGIN
+            INSERT INTO school_change_events
+                (class_id, academic_year_id, event_type, entity_id, subject, title,
+                 description, event_date, assessment_type)
+            SELECT NEW.class_id, NEW.academic_year_id, 'assessment_changed', NEW.id,
+                   s.name, NEW.title, NEW.description, NEW.scheduled_date, NEW.assessment_type
+            FROM subjects s WHERE s.id = NEW.subject_id;
+        END
+        """
+    )
+    await conn.execute(
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_school_assessment_delete
+        AFTER DELETE ON class_assessments
+        BEGIN
+            INSERT INTO school_change_events
+                (class_id, academic_year_id, event_type, entity_id, subject, title,
+                 description, event_date, assessment_type)
+            SELECT OLD.class_id, OLD.academic_year_id, 'assessment_deleted', OLD.id,
+                   s.name, OLD.title, OLD.description, OLD.scheduled_date, OLD.assessment_type
+            FROM subjects s WHERE s.id = OLD.subject_id;
+        END
+        """
+    )
+
+
+_MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4, 5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7, 8: _migrate_to_8, 9: _migrate_to_9, 10: _migrate_to_10, 11: _migrate_to_11, 12: _migrate_to_12, 13: _migrate_to_13}
 
 
 def _backup_sync(path: Path, version: int) -> Path:
