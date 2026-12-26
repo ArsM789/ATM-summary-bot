@@ -63,13 +63,14 @@ class CompactFormatTests(unittest.TestCase):
     def test_weather_and_clothes_in_one_compact_card(self):
         now = datetime(2026, 11, 10, 7, 30, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=3, feels=0, swing=3, code=63, prob=70, precip=0.6, gust=9))
-        card = text[text.index("<b>Дождь, "):text.index("<b>6 уроков</b>")]
-        self.assertIn("<b>Дождь, ", card)                        # заголовок: небо + диапазон
-        self.assertIn("Сейчас ", card); self.assertIn("<i>Ощущается как ", card)
+        card = text[text.index("<b>Дождь</b>"):text.index("<b>6 уроков</b>")]
+        self.assertIn("<b>Дождь</b>", card)                       # описание погоды выделено отдельно
+        self.assertIn("<blockquote>", card); self.assertIn("Сейчас ", card)
+        self.assertIn("ощущается как ", card)
         self.assertIn("до 70% осадков", card)
-        self.assertIn("Надеть: <b>", card); self.assertIn("Взять: <b>зонт</b>", card)
+        self.assertIn("Надеть: <b>", card); self.assertIn("взять <b>зонт</b>", card)
         self.assertLessEqual(sum(bool(line.strip()) for line in card.splitlines()), 6)
-        self.assertNotIn("<blockquote>", card)
+        self.assertEqual(card.count("<blockquote>"), 1)
         self.assertNotIn("👕", card)
         self.assertNotIn("🎒", card)           # карточка короткая
         for old in ("Через", "Что с погодой", "На улице", "Не забудь", "Рекомендую", "Вероятность осадков"):
@@ -80,7 +81,7 @@ class CompactFormatTests(unittest.TestCase):
     def test_precipitation_not_repeated_when_headline_says_it(self):
         now = datetime(2026, 11, 13, 18, 0, tzinfo=ZoneInfo(MSK))
         text = self.gen(now, make_report(now.date(), temp=-8, swing=2, code=73, prob=60, snow=0.4))
-        self.assertIn("Снег, ", text)
+        self.assertIn("<b>Снег</b>", text)
         self.assertIn("до 60% осадков", text)
         self.assertNotIn("снег до", text)
 
@@ -138,7 +139,7 @@ class FocusedWeatherOutputTests(unittest.TestCase):
 
     def test_weather_only_has_no_schedule_or_clothing(self):
         text = self.generator.generate_weather_only(self.context, "weather")
-        self.assertIn("<i>Ощущается как ", text)
+        self.assertIn("<blockquote>", text); self.assertIn("ощущается как ", text)
         self.assertIn("Дождь", text)
         self.assertIn("Сейчас", text)
         self.assertNotIn("Надеть:", text)
@@ -153,7 +154,7 @@ class FocusedWeatherOutputTests(unittest.TestCase):
 
     def test_combined_weather_and_clothing(self):
         text = self.generator.generate_weather_only(self.context, "both")
-        self.assertIn("<i>Ощущается как ", text)
+        self.assertIn("<blockquote>", text); self.assertIn("ощущается как ", text)
         self.assertIn("Дождь", text)
         self.assertIn("Рекомендуем надеть:", text)
 
