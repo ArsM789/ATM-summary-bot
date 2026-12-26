@@ -31,7 +31,7 @@ def make_settings(database_path: Path) -> Settings:
         default_timezone="Europe/Moscow",
         default_send_time="07:00",
         default_evening_time="18:00",
-        admin_id=None,
+        admin_id=10101,
         broadcast_rate=15.0,
         max_user_events=10,
         database_path=database_path,
@@ -204,6 +204,62 @@ class SchoolApiTests(unittest.TestCase):
 
         чужая_оценка = self.client.get("/api/v1/grades/1", headers=self._headers(20202))
         self.assertEqual(чужая_оценка.status_code, 404)
+
+    def test_assessments_are_admin_published_and_class_scoped(self):
+        forbidden = self.client.post(
+            "/api/v1/assessments",
+            headers=self._headers(20202),
+            json={
+                "class_id": 10,
+                "academic_year_id": 1,
+                "subject_id": 1,
+                "assessment_type": "Контрольная",
+                "title": "Квадратные уравнения",
+                "scheduled_date": "2026-12-29",
+            },
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+        invalid_date = self.client.post(
+            "/api/v1/assessments",
+            headers=self._headers(10101),
+            json={
+                "class_id": 10,
+                "academic_year_id": 1,
+                "subject_id": 1,
+                "assessment_type": "Контрольная",
+                "title": "Неверная дата",
+                "scheduled_date": "2026-02-31",
+            },
+        )
+        self.assertEqual(invalid_date.status_code, 422)
+
+        created = self.client.post(
+            "/api/v1/assessments",
+            headers=self._headers(10101),
+            json={
+                "class_id": 10,
+                "academic_year_id": 1,
+                "subject_id": 1,
+                "assessment_type": "Зачёт по карте",
+                "title": "Квадратные уравнения",
+                "description": "Повторить тему",
+                "scheduled_date": "2026-12-29",
+            },
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        self.assertEqual(created.json()["subject"], "Математика")
+
+        class_a = self.client.get("/api/v1/assessments", headers=self._headers(10101))
+        class_b = self.client.get("/api/v1/assessments", headers=self._headers(30303))
+        self.assertEqual(class_a.status_code, 200)
+        self.assertEqual([item["assessment_type"] for item in class_a.json()], ["Зачёт по карте"])
+        self.assertEqual(class_b.json(), [])
+
+        feed_a = self.client.get("/api/v1/school/updates", headers=self._headers(10101))
+        feed_b = self.client.get("/api/v1/school/updates", headers=self._headers(30303))
+        self.assertIn("assessment_added", [item["event_type"] for item in feed_a.json()["items"]])
+        self.assertNotIn("assessment_added", [item["event_type"] for item in feed_b.json()["items"]])
 
     def test_school_endpoints_require_authentication(self):
         response = self.client.get("/api/v1/schools")
