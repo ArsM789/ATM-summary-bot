@@ -32,6 +32,7 @@ from services.task_checkin.dispatcher import TaskCheckinDispatcher
 from services.task_checkin.repository import TaskCheckinRepository
 from services.events import EventLog
 from services.scheduler import SummaryScheduler
+from services.school_notifications import SchoolUpdateDispatcher
 from services.summary_generator import SummaryGenerator
 from services.summary_service import SummaryService
 from services.task_service import TaskService
@@ -121,8 +122,14 @@ async def main() -> int:
     reminders = EventReminderDispatcher(bot, users, user_events, notification_log, event_log=events)
     task_checkins = TaskCheckinRepository(db)
     checkin_dispatcher = TaskCheckinDispatcher(bot, users, user_events, task_checkins)
-    # Один APScheduler-job на всё: сводки + напоминания о событиях (независимые исполнители одного прохода).
-    scheduler = SummaryScheduler(dispatcher, events=events, extra_runners=[reminders.run_once, checkin_dispatcher.run_once])
+    school_updates = SchoolUpdateDispatcher(
+        bot, db, users, notification_log, app_url=settings.miniapp_url
+    )
+    # Один APScheduler-job на всё: сводки и независимые исполнители напоминаний.
+    scheduler = SummaryScheduler(
+        dispatcher, events=events,
+        extra_runners=[reminders.run_once, checkin_dispatcher.run_once, school_updates.run_once],
+    )
 
     dp = Dispatcher()  # FSM: MemoryStorage, ключ (бот, чат, пользователь) — состояния изолированы
     dp.workflow_data.update(
