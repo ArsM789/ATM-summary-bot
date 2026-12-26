@@ -117,7 +117,7 @@ class SummaryGenerator:
             advice = advise(self._facts(ctx.report, focus))
             blocks.append(self._weather_card(uid, ctx, focus, advice))
         else:
-            blocks.append("Погода временно недоступна.")
+            blocks.append("Погода сейчас недоступна.")
 
         lessons_block, _, _ = self._lessons_block(uid, focus, ctx.schedule)
         blocks.append(lessons_block)
@@ -143,7 +143,7 @@ class SummaryGenerator:
         if ctx.report is None:
             if mode == "clothing":
                 return "Не могу надёжно подобрать одежду: прогноз сейчас недоступен."
-            return "Погода временно недоступна."
+            return "Погода сейчас недоступна."
 
         advice = advise(self._facts(ctx.report, focus))
         report = ctx.report
