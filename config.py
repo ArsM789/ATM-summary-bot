@@ -41,6 +41,7 @@ class Settings:
     custom_emoji: dict[str, str]
     app_environment: str = "development"
     enable_demo_tools: bool = False
+    miniapp_url: str = "https://arsm789.github.io/deylo-frontend-/"
 
 
 def is_admin(user_id: int | None, admin_id: int | None) -> bool:
@@ -172,4 +173,5 @@ def load_settings() -> Settings:
         custom_emoji=_parse_custom_emoji(os.getenv("CUSTOM_EMOJI_IDS", "")),
         app_environment=app_environment,
         enable_demo_tools=enable_demo_tools,
+        miniapp_url=os.getenv("MINIAPP_URL", "https://arsm789.github.io/deylo-frontend-/").strip(),
     )
