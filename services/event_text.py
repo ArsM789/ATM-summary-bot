@@ -221,12 +221,16 @@ def reminder_text(
         lead_minutes = 1
 
     day_delta = (start.date() - today_local).days
-    if day_delta == 0:
+    if lead_minutes < 24 * 60:
+        # Вечернее напоминание о событии после полуночи должно звучать «через 20 минут»,
+        # а не «завтра», хотя календарная дата уже сменилась.
         timing = f"через {format_amount(lead_minutes)}"
     elif day_delta == 1:
         timing = "завтра"
     elif day_delta > 1:
         timing = format_date(start.date())
+    elif day_delta == 0:
+        timing = f"через {format_amount(lead_minutes)}"
     else:
         timing = "сегодня"
 
