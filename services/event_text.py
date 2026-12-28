@@ -5,6 +5,7 @@ event_date, start_time, duration_min, remind_before_min (его даёт fields_
 from __future__ import annotations
 
 import random
+import re
 from datetime import date, datetime
 
 from database.models import UserEvent, mask_to_weekdays
@@ -19,25 +20,21 @@ REPEAT_LABELS = {
 }
 STATUS_LABELS = {"active": "активно ✅", "disabled": "отключено ⏸", "done": "завершено"}
 EVENT_EMOJI_RULES = {
-    "training": ("тренировка", "спорт", "зал", "фитнес"),
-    "lesson": ("урок", "репетитор", "английский", "математика"),
-    "doctor": ("врач", "больница", "стоматолог"),
-    "work": ("работа", "встреча", "собеседование"),
-    "birthday": ("день рождения", "деньрож"),
-    "music": ("музыка", "гитара", "пианино"),
-    "shopping": ("покупки", "магазин"),
-    "travel": ("самолёт", "перелёт", "аэропорт"),
-}
-
-EVENT_EMOJI_RULES = {
-    "training": ("тренировка", "спорт", "зал", "фитнес", "танц",),
-    "lesson": ("урок", "репетитор", "английский", "математика"),
-    "doctor": ("врач", "больница", "стоматолог"),
-    "work": ("работа", "встреча", "собеседование"),
-    "birthday": ("день рождения", "деньрож"),
-    "music": ("музыка", "гитара", "пианино"),
-    "shopping": ("покупки", "магазин"),
-    "travel": ("самолёт", "перелёт", "аэропорт"),
+    "training": ("трениров*", "спорт*", "зал", "фитнес*", "танц*"),
+    "lesson": ("урок*", "репетитор*", "английск*", "математик*", "домашк*", "дз"),
+    "doctor": ("врач*", "больниц*", "стоматолог*", "приём*", "прием*"),
+    "work": ("работ*", "встреч*", "собеседован*", "проект*", "дедлайн"),
+    "birthday": ("день рождения", "деньрож*"),
+    "music": ("музык*", "гитар*", "пианино", "репетиция"),
+    "shopping": ("покупк*", "магазин*", "продукт*"),
+    "travel": ("самолёт*", "самолет*", "перелёт*", "перелет*", "аэропорт*", "поезд*"),
+    "call": ("позвон*", "звонок", "созвон*", "телефон*"),
+    "cleaning": ("уборк*", "помыть", "прибраться", "пылесос*"),
+    "cooking": ("приготов*", "готовить", "ужин", "обед", "завтрак", "испеч*"),
+    "pet": ("кот*", "собак*", "питом*", "покормить"),
+    "movie": ("кино", "фильм*", "сериал*", "театр*"),
+    "reading": ("прочитать", "книг*", "почитать"),
+    "finance": ("оплат*", "платёж*", "платеж*", "перевод денег", "счёт", "счет"),
 }
 
 
@@ -46,12 +43,15 @@ EVENT_EMOJI_RULES = {
 emoji = EmojiPack()
 
 def event_emoji(title: str) -> str:
-    normalized = title.casefold()
-
+    """Подбирает тематический эмодзи по целым словам и безопасным основам слов."""
+    normalized = " ".join(str(title or "").casefold().split())
     for key, keywords in EVENT_EMOJI_RULES.items():
-        if any(word in normalized for word in keywords):
-            return emoji(key)
-
+        for keyword in keywords:
+            is_prefix = keyword.endswith("*")
+            token = keyword[:-1] if is_prefix else keyword
+            suffix = r"[\w-]*" if is_prefix else r"(?![\w])"
+            if re.search(rf"(?<![\w]){re.escape(token)}{suffix}", normalized):
+                return emoji(key)
     return emoji("event")
 
 
@@ -206,13 +206,34 @@ def reminder_text(
     today_local: date,
     rng: random.Random | None = None,
 ) -> str:
-    """Короткое персональное напоминание о событии; без погоды и содержимого утренней сводки."""
-    del rng  # оставлен в интерфейсе для совместимости и детерминированных вызывающих тестов
-    greeting = f"Привет, {esc(address)}!" if address and address.casefold() != NEUTRAL_NAME else "Напоминание:"
-    lead = format_amount(minutes_before)
-    text = f"{greeting} Через {lead} у тебя <b>{esc(title)}</b> {event_emoji(title)}"
-    if (start.date() - today_local).days == 1:
-        text += " · завтра"
-    elif (start.date() - today_local).days > 1:
-        text += f" · {format_date(start.date())}"
-    return f"{text}\n🕓 {start:%H:%M}–{end:%H:%M}"
+    """Короткое персональное напоминание в разговорном стиле.
+
+    Имя используется как прямое обращение в именительном падеже — склонять его
+    здесь не нужно. Для названий задач выбираются нейтральные конструкции.
+    """
+    del rng  # сохраняем старую сигнатуру для совместимости вызывающего кода
+    name = str(address or "").strip()
+    name_prefix = f"{esc(name)}, " if name and name.casefold() != NEUTRAL_NAME else ""
+
+    try:
+        lead_minutes = max(1, int(minutes_before))
+    except (TypeError, ValueError):
+        lead_minutes = 1
+
+    day_delta = (start.date() - today_local).days
+    if day_delta == 0:
+        timing = f"через {format_amount(lead_minutes)}"
+    elif day_delta == 1:
+        timing = "завтра"
+    elif day_delta > 1:
+        timing = format_date(start.date())
+    else:
+        timing = "сегодня"
+
+    clean_title = str(title or "").strip() or "дело"
+    duration = int((end - start).total_seconds() // 60)
+    time_range = format_time_range(start.strftime("%H:%M"), duration) if duration > 0 else start.strftime("%H:%M")
+    return (
+        f"{name_prefix}{timing} у тебя <b>{esc(clean_title)}</b> {event_emoji(clean_title)}.\n"
+        f"🕓 {time_range}"
+    )

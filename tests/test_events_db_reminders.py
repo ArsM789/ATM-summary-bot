@@ -293,7 +293,7 @@ class ReminderTimingTests(ReminderCase):
         self.assertEqual(len(bot.sent), 1)
         chat, text = bot.sent[0]
         self.assertEqual(chat, 1)
-        self.assertIn("Через 20 минут", text); self.assertIn("<b>Урок английского</b>", text)
+        self.assertIn("через 20 минут у тебя", text); self.assertIn("<b>Урок английского</b>", text)
         self.assertIn("🕓 16:00–18:00", text); self.assertIn("Соф", text)
         for foreign in ("°", "погод", "сводк", "куртк"):
             self.assertNotIn(foreign, text)                           # никакой утренней сводки
@@ -350,7 +350,7 @@ class ReminderTimingTests(ReminderCase):
         await d.run_once(at(MSK, *THU, 16, 1, 30))
         self.assertEqual(bot.sent, [])
         await d.run_once(at(MSK, *THU, 15, 59, 0))                      # а до начала — напоминание всё ещё уместно
-        self.assertEqual(len(bot.sent), 1); self.assertIn("Через 1 минуту", bot.sent[0][1])
+        self.assertEqual(len(bot.sent), 1); self.assertIn("через 1 минуту у тебя", bot.sent[0][1])
 
     async def test_event_created_after_reminder_moment_gets_no_retroactive_reminder(self):
         await self.user(1)
@@ -372,8 +372,8 @@ class ReminderTimingTests(ReminderCase):
         await d.run_once(at(MSK, *THU, 23, 40, 10))
         texts = [t for _, t in bot.sent]
         self.assertEqual(len(texts), 2)
-        self.assertTrue(any("Через 24 часа" in t and "завтра" in t for t in texts))
-        self.assertTrue(any("Ночное" in t and "Через 30 минут" in t and "00:10–00:40" in t for t in texts))
+        self.assertTrue(any("завтра у тебя" in t for t in texts))
+        self.assertTrue(any("Ночное" in t and "через 30 минут у тебя" in t and "00:10–00:40" in t for t in texts))
 
     async def test_monthly_31_fires_in_april_on_the_30th(self):
         await self.user(1)

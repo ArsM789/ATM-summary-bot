@@ -308,7 +308,7 @@ class TextTests(unittest.TestCase):
         start = datetime(2026, 11, 12, 16, 0, tzinfo=tz); end = datetime(2026, 11, 12, 18, 0, tzinfo=tz)
         for seed in range(30):
             text = reminder_text("Соф", "Урок английского", 20, start, end, date(2026, 11, 12), random.Random(seed))
-            self.assertIn("Через 20 минут", text)
+            self.assertIn("через 20 минут у тебя", text)
             self.assertIn("<b>Урок английского</b>", text)
             self.assertTrue(text.rstrip().endswith("🕓 16:00–18:00"))
             self.assertIn("Соф", text)
