@@ -53,10 +53,19 @@ async def go_home(callback: CallbackQuery, user: User, state: FSMContext) -> Non
 
 
 @router.callback_query(F.data == "nav:sum")
-async def go_summary(callback: CallbackQuery, user: User, state: FSMContext, summaries: SummaryService,
-                     guard: InFlightGuard) -> None:
+async def go_summary(
+    callback: CallbackQuery,
+    user: User,
+    state: FSMContext,
+    summaries: SummaryService,
+    guard: InFlightGuard,
+    registration: RegistrationService,
+    settings: Settings,
+) -> None:
     await state.clear()
-    await show_summary(callback, user, summaries, guard, append_callback=True)
+    await show_summary(
+        callback, user, summaries, guard, registration, settings, append_callback=True
+    )
 
 
 @router.callback_query(F.data == "nav:les")

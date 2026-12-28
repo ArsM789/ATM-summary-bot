@@ -42,6 +42,13 @@ UNICODE_EMOJI: dict[str, str] = {
     "music": "🎹",
     "shopping": "🛍️",
     "travel": "✈️",
+    "call": "📞",
+    "cleaning": "🧹",
+    "cooking": "🍳",
+    "pet": "🐾",
+    "movie": "🎬",
+    "reading": "📖",
+    "finance": "💳",
     "event": "📌",
 }
 

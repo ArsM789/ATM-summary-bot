@@ -308,7 +308,7 @@ class TextTests(unittest.TestCase):
         start = datetime(2026, 11, 12, 16, 0, tzinfo=tz); end = datetime(2026, 11, 12, 18, 0, tzinfo=tz)
         for seed in range(30):
             text = reminder_text("Соф", "Урок английского", 20, start, end, date(2026, 11, 12), random.Random(seed))
-            self.assertIn("Через 20 минут", text)
+            self.assertIn("через 20 минут у тебя", text)
             self.assertIn("<b>Урок английского</b>", text)
             self.assertTrue(text.rstrip().endswith("🕓 16:00–18:00"))
             self.assertIn("Соф", text)
@@ -317,9 +317,12 @@ class TextTests(unittest.TestCase):
             self.assertLess(len(text), 200)
         neutral = reminder_text("друг", "Тренировка", 5, start, end, date(2026, 11, 12), random.Random(1))
         self.assertNotIn("друг", neutral)
-        self.assertIn("Привет", neutral) if "Привет" in neutral else self.assertIn("Напоминание", neutral)
+        self.assertIn("через 5 минут у тебя", neutral)
+        self.assertNotIn("Привет", neutral)
+        self.assertNotIn("Напоминание", neutral)
         tomorrow = reminder_text("Соф", "Х", 1440, start, end, date(2026, 11, 11), random.Random(1))
-        self.assertIn("Через 24 часа", tomorrow); self.assertIn("завтра", tomorrow)
+        self.assertIn("завтра у тебя", tomorrow)
+        self.assertNotIn("через 24 часа", tomorrow)
         self.assertIn("&lt;", reminder_text("А", "<i>", 5, start, end, date(2026, 11, 12)))
 
 
