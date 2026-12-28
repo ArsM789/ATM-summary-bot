@@ -10,7 +10,6 @@ import _shims  # noqa: F401
 
 from bot.keyboards.reminders import event_reminder_keyboard
 from services.event_text import event_emoji, reminder_text
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MSK = ZoneInfo("Europe/Moscow")
