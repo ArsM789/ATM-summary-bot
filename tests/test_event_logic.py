@@ -321,7 +321,8 @@ class TextTests(unittest.TestCase):
         self.assertNotIn("Привет", neutral)
         self.assertNotIn("Напоминание", neutral)
         tomorrow = reminder_text("Соф", "Х", 1440, start, end, date(2026, 11, 11), random.Random(1))
-        self.assertIn("Через 24 часа", tomorrow); self.assertIn("завтра", tomorrow)
+        self.assertIn("завтра у тебя", tomorrow)
+        self.assertNotIn("через 24 часа", tomorrow)
         self.assertIn("&lt;", reminder_text("А", "<i>", 5, start, end, date(2026, 11, 12)))
 
 
