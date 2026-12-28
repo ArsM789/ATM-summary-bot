@@ -5,7 +5,7 @@ on:
   push:
     branches: [feature/task-checkins, hardening/task-checkins, feature/chat-ui-append-mode, feature/miniapp-backend, feature/reminder-message-polish]
   pull_request:
-    branches: [main, hardening/task-checkins]
+    branches: [main, hardening/task-checkins, feature/miniapp-backend]
 
 jobs:
   unittest:
