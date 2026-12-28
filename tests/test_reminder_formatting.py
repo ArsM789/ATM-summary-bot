@@ -10,6 +10,7 @@ import _shims  # noqa: F401
 
 from bot.keyboards.reminders import event_reminder_keyboard
 from services.event_text import event_emoji, reminder_text
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MSK = ZoneInfo("Europe/Moscow")
@@ -73,6 +74,12 @@ class ReminderFormattingTests(unittest.TestCase):
 
 
 class ReminderWiringTests(unittest.TestCase):
+    def test_nav_summary_passes_new_required_dependencies(self):
+        source = (ROOT / "bot" / "handlers" / "nav.py").read_text(encoding="utf-8")
+        self.assertIn("registration: RegistrationService", source)
+        self.assertIn("settings: Settings", source)
+        self.assertIn("callback, user, summaries, guard, registration, settings", source)
+
     def test_composition_root_registers_actions_and_injects_keyboard(self):
         main = (ROOT / "main.py").read_text(encoding="utf-8")
         self.assertIn("reminder_actions", main)
