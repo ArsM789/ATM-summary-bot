@@ -16,7 +16,6 @@ from bot.handlers import (
     schedule, school_data as school_data_handlers, settings as settings_handlers, start, summary,
 )
 from bot.keyboards.main_menu import summary_keyboard
-from bot.keyboards.reminders import event_reminder_keyboard
 from bot.middlewares import UserMiddleware
 from config import BASE_DIR, ConfigError, load_settings
 from database.database import Database
@@ -120,7 +119,10 @@ async def main() -> int:
         reply_markup=summary_keyboard(), events=events,
         registration=school_registration, app_url=settings.miniapp_url,
     )
-    reminders = EventReminderDispatcher(\n        bot, users, user_events, notification_log, event_log=events,\n        reply_markup=event_reminder_keyboard(),\n    )
+    reminders = EventReminderDispatcher(
+        bot, users, user_events, notification_log, event_log=events,
+        reply_markup=event_reminder_keyboard(),
+    )
     task_checkins = TaskCheckinRepository(db)
     checkin_dispatcher = TaskCheckinDispatcher(bot, users, user_events, task_checkins)
     school_updates = SchoolUpdateDispatcher(
