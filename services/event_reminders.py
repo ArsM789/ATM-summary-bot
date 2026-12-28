@@ -47,7 +47,7 @@ class EventReminderDispatcher:
         self, bot: Any, users: UserRepository, events: UserEventRepository, log: NotificationLogRepository,
         *, concurrency: int = 5, send: Callable[..., Awaitable[Any]] = send_message_safe,
         event_log: EventLog | None = None, grace_seconds: int = GRACE_SECONDS,
-        rng: random.Random | None = None,
+        rng: random.Random | None = None, reply_markup: Any = None,
     ) -> None:
         self._bot = bot
         self._users = users
@@ -58,6 +58,7 @@ class EventReminderDispatcher:
         self._event_log = event_log or NullEventLog()
         self._grace = grace_seconds
         self._rng = rng or random.Random()
+        self._reply_markup = reply_markup
         self._last_prune_hour = -1
 
     async def run_once(self, now_utc: datetime | None = None) -> Counter:
@@ -139,7 +140,8 @@ class EventReminderDispatcher:
         )
 
         # 4. Отправка и запись результата.
-        sent = await self._send(self._bot, user_id, text)
+        send_kwargs = {"reply_markup": self._reply_markup} if self._reply_markup is not None else {}
+        sent = await self._send(self._bot, user_id, text, **send_kwargs)
         if sent.status is SendStatus.SENT:
             await self._log.finish(claim.log_id, "sent", now_ts=int(now_ts))
             return Outcome.SENT

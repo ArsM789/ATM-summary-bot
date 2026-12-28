@@ -12,10 +12,11 @@ from aiogram.exceptions import TelegramNetworkError, TelegramUnauthorizedError
 from aiogram.types import BotCommand
 
 from bot.handlers import (
-    admin, errors, events as events_handlers, fallback, feedback, inline_mode, lessons, nav, onboarding, task_checkin, tasks,
+    admin, errors, events as events_handlers, fallback, feedback, inline_mode, lessons, nav, onboarding, reminder_actions, task_checkin, tasks,
     schedule, school_data as school_data_handlers, settings as settings_handlers, start, summary,
 )
 from bot.keyboards.main_menu import summary_keyboard
+from bot.keyboards.reminders import event_reminder_keyboard
 from bot.middlewares import UserMiddleware
 from config import BASE_DIR, ConfigError, load_settings
 from database.database import Database
@@ -157,6 +158,7 @@ async def main() -> int:
     dp.include_router(settings_handlers.router)
     dp.include_router(schedule.router)
     dp.include_router(events_handlers.router)
+    dp.include_router(reminder_actions.router)
     dp.include_router(task_checkin.router)
     dp.include_router(tasks.router)
     dp.include_router(school_data_handlers.router)

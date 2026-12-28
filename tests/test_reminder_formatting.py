@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -10,6 +11,7 @@ import _shims  # noqa: F401
 from bot.keyboards.reminders import event_reminder_keyboard
 from services.event_text import event_emoji, reminder_text
 
+ROOT = Path(__file__).resolve().parent.parent
 MSK = ZoneInfo("Europe/Moscow")
 
 
@@ -68,6 +70,21 @@ class ReminderFormattingTests(unittest.TestCase):
         buttons = [button for row in keyboard.inline_keyboard for button in row]
         self.assertEqual([button.text for button in buttons], ["⏭ Пропустить", "👌 Понял"])
         self.assertEqual([button.callback_data for button in buttons], ["er:skip", "er:ack"])
+
+
+class ReminderWiringTests(unittest.TestCase):
+    def test_composition_root_registers_actions_and_injects_keyboard(self):
+        main = (ROOT / "main.py").read_text(encoding="utf-8")
+        self.assertIn("reminder_actions", main)
+        self.assertIn("dp.include_router(reminder_actions.router)", main)
+        self.assertIn("from bot.keyboards.reminders import event_reminder_keyboard", main)
+        self.assertIn("reply_markup=event_reminder_keyboard()", main)
+
+    def test_dispatcher_keeps_sender_compatible_without_markup(self):
+        source = (ROOT / "services" / "event_reminders.py").read_text(encoding="utf-8")
+        self.assertIn("reply_markup: Any = None", source)
+        self.assertIn("if self._reply_markup is not None else {}", source)
+        self.assertIn("self._send(self._bot, user_id, text, **send_kwargs)", source)
 
 
 if __name__ == "__main__":
